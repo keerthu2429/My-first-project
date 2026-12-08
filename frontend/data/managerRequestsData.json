@@ -1,0 +1,40 @@
+{
+  "weeklyRequest": {
+    "enabled": true,
+    "frequency": "Every 7 Days",
+    "recipients": "All Team Leaders",
+    "lastSent": "2026-11-25",
+    "nextScheduled": "2026-12-02"
+  },
+  "teamLeaders": [
+    {
+      "id": 1,
+      "name": "Munish",
+      "email": "munish@changepond.com",
+      "projects": "Data Migration, Production Support, Python Training",
+      "lastUpdated": "Not updated",
+      "status": "Requested"
+    },
+    {
+      "id": 2,
+      "name": "Gowthaman",
+      "email": "gowthaman@changepond.com",
+      "projects": "Website Development, CRM Implementation, Automation Research, Client Proposal",
+      "lastUpdated": "Not updated",
+      "status": "Requested"
+    },
+    {
+      "id": 3,
+      "name": "Saravanan",
+      "email": "saravanan@changepond.com",
+      "projects": "Mobile App Development, Application Support, React Training",
+      "lastUpdated": "Not updated",
+      "status": "Requested"
+    }
+  ],
+  "requestHistory": [],
+  "manager": {
+    "name": "Ashwin Kumar",
+    "email": "ashwin@changepond.com"
+  }
+}

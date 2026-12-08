@@ -1,0 +1,395 @@
+{
+  "workTypes": [
+    {
+      "id": 1,
+      "name": "Project",
+      "category": "Billing",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "name": "Support",
+      "category": "Both",
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "name": "POC",
+      "category": "Both",
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "name": "Pre-Sales",
+      "category": "Billing",
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "name": "R&D",
+      "category": "Non-Billing",
+      "isActive": true
+    },
+    {
+      "id": 6,
+      "name": "Learning",
+      "category": "Non-Billing",
+      "isActive": true
+    },
+    {
+      "id": 7,
+      "name": "Bench",
+      "category": "Non-Billing",
+      "isActive": true
+    }
+  ],
+  "teamLeaders": [
+    {
+      "id": 1,
+      "name": "Munish",
+      "email": "munish@changepond.com"
+    },
+    {
+      "id": 2,
+      "name": "Gowthaman",
+      "email": "gowthaman@changepond.com"
+    },
+    {
+      "id": 3,
+      "name": "Saravanan",
+      "email": "saravanan@changepond.com"
+    }
+  ],
+  "workItems": [
+    {
+      "id": 1,
+      "name": "Website Development",
+      "type": "Project",
+      "billingCategory": "Billing",
+      "teamLeaderName": "Gowthaman",
+      "description": "Website development project",
+      "peopleCount": 4
+    },
+    {
+      "id": 2,
+      "name": "Mobile App Development",
+      "type": "Project",
+      "billingCategory": "Billing",
+      "teamLeaderName": "Saravanan",
+      "description": "Mobile application development",
+      "peopleCount": 2
+    },
+    {
+      "id": 3,
+      "name": "Data Migration",
+      "type": "Project",
+      "billingCategory": "Billing",
+      "teamLeaderName": "Munish",
+      "description": "Data migration activities",
+      "peopleCount": 2
+    },
+    {
+      "id": 4,
+      "name": "CRM Implementation",
+      "type": "Project",
+      "billingCategory": "Billing",
+      "teamLeaderName": "Gowthaman",
+      "description": "CRM implementation",
+      "peopleCount": 3
+    },
+    {
+      "id": 5,
+      "name": "Application Support",
+      "type": "Support",
+      "billingCategory": "Billing",
+      "teamLeaderName": "Saravanan",
+      "description": "Application maintenance",
+      "peopleCount": 2
+    },
+    {
+      "id": 6,
+      "name": "Production Support",
+      "type": "Support",
+      "billingCategory": "Billing",
+      "teamLeaderName": "Munish",
+      "description": "Production support activities",
+      "peopleCount": 2
+    },
+    {
+      "id": 7,
+      "name": "New Product POC",
+      "type": "POC",
+      "billingCategory": "Billing",
+      "teamLeaderName": "Manager",
+      "description": "Proof of concept development",
+      "peopleCount": 0
+    },
+    {
+      "id": 8,
+      "name": "Automation Research",
+      "type": "R&D",
+      "billingCategory": "Non-Billing",
+      "teamLeaderName": "Gowthaman",
+      "description": "Research and development",
+      "peopleCount": 2
+    },
+    {
+      "id": 9,
+      "name": "React Training",
+      "type": "Learning",
+      "billingCategory": "Non-Billing",
+      "teamLeaderName": "Saravanan",
+      "description": "Frontend learning activities",
+      "peopleCount": 1
+    },
+    {
+      "id": 10,
+      "name": "Python Training",
+      "type": "Learning",
+      "billingCategory": "Non-Billing",
+      "teamLeaderName": "Munish",
+      "description": "Python learning activities",
+      "peopleCount": 1
+    },
+    {
+      "id": 11,
+      "name": "Available Resources",
+      "type": "Bench",
+      "billingCategory": "Non-Billing",
+      "teamLeaderName": "Manager",
+      "description": "Employees currently on bench",
+      "peopleCount": 0
+    },
+    {
+      "id": 12,
+      "name": "Client Proposal",
+      "type": "Pre-Sales",
+      "billingCategory": "Billing",
+      "teamLeaderName": "Gowthaman",
+      "description": "Client proposal preparation",
+      "peopleCount": 1
+    }
+  ],
+  "employees": [
+    {
+      "id": 1,
+      "name": "Keerthana Alagar",
+      "teamLeader": "Gowthaman",
+      "workItemId": 1,
+      "designation": "Senior Software Developer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 2,
+      "name": "Priya Kumar",
+      "teamLeader": "Gowthaman",
+      "workItemId": 1,
+      "designation": "Junior Software Developer",
+      "reportsToEmployeeId": 1,
+      "allocation": 80,
+      "dailyHours": 6.4,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 3,
+      "name": "Rohit Sharma",
+      "teamLeader": "Gowthaman",
+      "workItemId": 1,
+      "designation": "Software Trainee",
+      "reportsToEmployeeId": 2,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 4,
+      "name": "Divya S",
+      "teamLeader": "Gowthaman",
+      "workItemId": 1,
+      "designation": "Software Developer",
+      "reportsToEmployeeId": 1,
+      "allocation": 50,
+      "dailyHours": 4.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 5,
+      "name": "Arun Kumar",
+      "teamLeader": "Saravanan",
+      "workItemId": 2,
+      "designation": "Senior Software Developer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 6,
+      "name": "Nithya R",
+      "teamLeader": "Saravanan",
+      "workItemId": 2,
+      "designation": "Junior Software Developer",
+      "reportsToEmployeeId": 5,
+      "allocation": 50,
+      "dailyHours": 4.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 7,
+      "name": "Karthik M",
+      "teamLeader": "Saravanan",
+      "workItemId": 5,
+      "designation": "Support Engineer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 8,
+      "name": "Meena S",
+      "teamLeader": "Saravanan",
+      "workItemId": 5,
+      "designation": "Junior Support Engineer",
+      "reportsToEmployeeId": 7,
+      "allocation": 50,
+      "dailyHours": 4.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 9,
+      "name": "Kumar",
+      "teamLeader": "Munish",
+      "workItemId": 3,
+      "designation": "Senior Software Engineer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 10,
+      "name": "Bharathi",
+      "teamLeader": "Munish",
+      "workItemId": 3,
+      "designation": "Software Engineer",
+      "reportsToEmployeeId": 9,
+      "allocation": 75,
+      "dailyHours": 6.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 11,
+      "name": "Sanjay V",
+      "teamLeader": "Gowthaman",
+      "workItemId": 4,
+      "designation": "Senior Software Engineer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 12,
+      "name": "Lakshmi P",
+      "teamLeader": "Gowthaman",
+      "workItemId": 4,
+      "designation": "Software Engineer",
+      "reportsToEmployeeId": 11,
+      "allocation": 75,
+      "dailyHours": 6.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 13,
+      "name": "Harish K",
+      "teamLeader": "Gowthaman",
+      "workItemId": 4,
+      "designation": "Junior Software Engineer",
+      "reportsToEmployeeId": 11,
+      "allocation": 50,
+      "dailyHours": 4.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 14,
+      "name": "Deepa M",
+      "teamLeader": "Munish",
+      "workItemId": 6,
+      "designation": "Senior Support Engineer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 15,
+      "name": "Ganesh R",
+      "teamLeader": "Munish",
+      "workItemId": 6,
+      "designation": "Support Engineer",
+      "reportsToEmployeeId": 14,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Billable"
+    },
+    {
+      "id": 16,
+      "name": "Swetha N",
+      "teamLeader": "Gowthaman",
+      "workItemId": 8,
+      "designation": "Associate Software Engineer",
+      "reportsToEmployeeId": null,
+      "allocation": 75,
+      "dailyHours": 6.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 17,
+      "name": "Ramesh T",
+      "teamLeader": "Gowthaman",
+      "workItemId": 8,
+      "designation": "Software Trainee",
+      "reportsToEmployeeId": 16,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 18,
+      "name": "Anitha J",
+      "teamLeader": "Saravanan",
+      "workItemId": 9,
+      "designation": "Software Trainee",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 19,
+      "name": "Prakash S",
+      "teamLeader": "Munish",
+      "workItemId": 10,
+      "designation": "Software Trainee",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 20,
+      "name": "Kavya L",
+      "teamLeader": "Gowthaman",
+      "workItemId": 12,
+      "designation": "Business Analyst",
+      "reportsToEmployeeId": null,
+      "allocation": 50,
+      "dailyHours": 4.0,
+      "billingStatus": "Billable"
+    }
+  ]
+}

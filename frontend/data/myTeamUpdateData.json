@@ -1,0 +1,619 @@
+[
+  {
+    "projectId": 1,
+    "projectName": "Website Development",
+    "teamLeaderEmail": "gowthaman@changepond.com",
+    "approvedBillingFTE": 2.8,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 1,
+        "employeeId": "EMP001",
+        "name": "Keerthana Alagar",
+        "designation": "Senior Software Developer",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "React",
+          "Next.js"
+        ],
+        "pythonKnowledge": "Yes",
+        "role": "Frontend Lead",
+        "responsibility": "Leading website UI development",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        }
+      },
+      {
+        "id": 2,
+        "employeeId": "EMP002",
+        "name": "Priya Kumar",
+        "designation": "Junior Software Developer",
+        "utilization": 80,
+        "dailyHours": 6.4,
+        "resourceType": "Billable",
+        "skillSet": [
+          "React",
+          "JavaScript"
+        ],
+        "pythonKnowledge": "Ready to learn",
+        "role": "Frontend Developer",
+        "responsibility": "Building website pages",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        },
+        "hoursReason": "Partially allocated to this project"
+      },
+      {
+        "id": 3,
+        "employeeId": "EMP003",
+        "name": "Rohit Sharma",
+        "designation": "Software Trainee",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "HTML",
+          "CSS"
+        ],
+        "pythonKnowledge": "Ready to learn",
+        "role": "Trainee Developer",
+        "responsibility": "Supporting UI tasks",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        }
+      },
+      {
+        "id": 4,
+        "employeeId": "EMP004",
+        "name": "Divya S",
+        "designation": "Software Developer",
+        "utilization": 50,
+        "dailyHours": 4.0,
+        "resourceType": "Non-Billable",
+        "skillSet": [
+          "Node.js",
+          "Python"
+        ],
+        "pythonKnowledge": "Yes",
+        "role": "Backend Developer",
+        "responsibility": "Developing website APIs",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "activityType": true,
+          "learningDetails": true,
+          "skillsUpdated": false,
+          "rndProgress": false,
+          "trainingStatus": false,
+          "benchAvailability": false,
+          "shadowingDetails": false
+        }
+      }
+    ]
+  },
+  {
+    "projectId": 2,
+    "projectName": "Mobile App Development",
+    "teamLeaderEmail": "saravanan@changepond.com",
+    "approvedBillingFTE": 1.0,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 5,
+        "employeeId": "EMP005",
+        "name": "Arun Kumar",
+        "designation": "Senior Software Developer",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "React Native",
+          "Azure"
+        ],
+        "pythonKnowledge": "Yes",
+        "role": "Mobile Lead",
+        "responsibility": "Leading mobile app development",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        }
+      },
+      {
+        "id": 6,
+        "employeeId": "EMP006",
+        "name": "Nithya R",
+        "designation": "Junior Software Developer",
+        "utilization": 50,
+        "dailyHours": 4.0,
+        "resourceType": "Non-Billable",
+        "skillSet": [
+          "React Native"
+        ],
+        "pythonKnowledge": "Ready to learn",
+        "role": "Mobile Developer",
+        "responsibility": "Building mobile app screens",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "activityType": true,
+          "learningDetails": true,
+          "skillsUpdated": false,
+          "rndProgress": false,
+          "trainingStatus": false,
+          "benchAvailability": false,
+          "shadowingDetails": false
+        }
+      }
+    ]
+  },
+  {
+    "projectId": 3,
+    "projectName": "Data Migration",
+    "teamLeaderEmail": "munish@changepond.com",
+    "approvedBillingFTE": 1.75,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 9,
+        "employeeId": "EMP009",
+        "name": "Kumar",
+        "designation": "Senior Software Engineer",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "Python",
+          "SQL"
+        ],
+        "pythonKnowledge": "Yes",
+        "role": "Data Engineer",
+        "responsibility": "Leading data migration scripts",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        }
+      },
+      {
+        "id": 10,
+        "employeeId": "EMP010",
+        "name": "Bharathi",
+        "designation": "Software Engineer",
+        "utilization": 75,
+        "dailyHours": 6.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "Python",
+          "Power Automate"
+        ],
+        "pythonKnowledge": "Yes",
+        "role": "Data Engineer",
+        "responsibility": "Validating migrated data",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        },
+        "hoursReason": "Partially allocated to this project"
+      }
+    ]
+  },
+  {
+    "projectId": 4,
+    "projectName": "CRM Implementation",
+    "teamLeaderEmail": "gowthaman@changepond.com",
+    "approvedBillingFTE": 2.25,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 11,
+        "employeeId": "EMP011",
+        "name": "Sanjay V",
+        "designation": "Senior Software Engineer",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "Dynamics 365",
+          "C#"
+        ],
+        "pythonKnowledge": "Yes",
+        "role": "CRM Lead",
+        "responsibility": "Leading CRM configuration and customisation",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        }
+      },
+      {
+        "id": 12,
+        "employeeId": "EMP012",
+        "name": "Lakshmi P",
+        "designation": "Software Engineer",
+        "utilization": 75,
+        "dailyHours": 6.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "Dynamics 365",
+          "JavaScript"
+        ],
+        "pythonKnowledge": "Ready to learn",
+        "role": "CRM Developer",
+        "responsibility": "Building CRM forms and workflows",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        },
+        "hoursReason": "Partially allocated to this project"
+      },
+      {
+        "id": 13,
+        "employeeId": "EMP013",
+        "name": "Harish K",
+        "designation": "Junior Software Engineer",
+        "utilization": 50,
+        "dailyHours": 4.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "Power Automate"
+        ],
+        "pythonKnowledge": "Ready to learn",
+        "role": "CRM Developer",
+        "responsibility": "Supporting CRM data setup",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        },
+        "hoursReason": "Partially allocated to this project"
+      }
+    ]
+  },
+  {
+    "projectId": 5,
+    "projectName": "Application Support",
+    "teamLeaderEmail": "saravanan@changepond.com",
+    "approvedBillingFTE": 1.0,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 7,
+        "employeeId": "EMP007",
+        "name": "Karthik M",
+        "designation": "Support Engineer",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "SQL",
+          "ServiceNow"
+        ],
+        "pythonKnowledge": "No",
+        "role": "Support Engineer",
+        "responsibility": "Handling application support tickets",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        }
+      },
+      {
+        "id": 8,
+        "employeeId": "EMP008",
+        "name": "Meena S",
+        "designation": "Junior Support Engineer",
+        "utilization": 50,
+        "dailyHours": 4.0,
+        "resourceType": "Non-Billable",
+        "skillSet": [
+          "SQL"
+        ],
+        "pythonKnowledge": "No",
+        "role": "Support Engineer",
+        "responsibility": "Monitoring and first-level support",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "activityType": true,
+          "learningDetails": true,
+          "skillsUpdated": false,
+          "rndProgress": false,
+          "trainingStatus": false,
+          "benchAvailability": false,
+          "shadowingDetails": false
+        }
+      }
+    ]
+  },
+  {
+    "projectId": 6,
+    "projectName": "Production Support",
+    "teamLeaderEmail": "munish@changepond.com",
+    "approvedBillingFTE": 2.0,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 14,
+        "employeeId": "EMP014",
+        "name": "Deepa M",
+        "designation": "Senior Support Engineer",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "SQL",
+          "Azure Monitor"
+        ],
+        "pythonKnowledge": "Yes",
+        "role": "Support Lead",
+        "responsibility": "Leading production incident handling",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        }
+      },
+      {
+        "id": 15,
+        "employeeId": "EMP015",
+        "name": "Ganesh R",
+        "designation": "Support Engineer",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "SQL",
+          "ServiceNow"
+        ],
+        "pythonKnowledge": "No",
+        "role": "Support Engineer",
+        "responsibility": "Resolving production support tickets",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        }
+      }
+    ]
+  },
+  {
+    "projectId": 8,
+    "projectName": "Automation Research",
+    "teamLeaderEmail": "gowthaman@changepond.com",
+    "approvedBillingFTE": 0.0,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 16,
+        "employeeId": "EMP016",
+        "name": "Swetha N",
+        "designation": "Associate Software Engineer",
+        "utilization": 75,
+        "dailyHours": 6.0,
+        "resourceType": "Non-Billable",
+        "skillSet": [
+          "Python",
+          "GenAI"
+        ],
+        "pythonKnowledge": "Yes",
+        "role": "R&D Engineer",
+        "responsibility": "Researching automation ideas",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "activityType": true,
+          "learningDetails": true,
+          "skillsUpdated": false,
+          "rndProgress": false,
+          "trainingStatus": false,
+          "benchAvailability": false,
+          "shadowingDetails": false
+        }
+      },
+      {
+        "id": 17,
+        "employeeId": "EMP017",
+        "name": "Ramesh T",
+        "designation": "Software Trainee",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Non-Billable",
+        "skillSet": [
+          "Python"
+        ],
+        "pythonKnowledge": "Ready to learn",
+        "role": "R&D Trainee",
+        "responsibility": "Building automation prototypes",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "activityType": true,
+          "learningDetails": true,
+          "skillsUpdated": false,
+          "rndProgress": false,
+          "trainingStatus": false,
+          "benchAvailability": false,
+          "shadowingDetails": false
+        }
+      }
+    ]
+  },
+  {
+    "projectId": 9,
+    "projectName": "React Training",
+    "teamLeaderEmail": "saravanan@changepond.com",
+    "approvedBillingFTE": 0.0,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 18,
+        "employeeId": "EMP018",
+        "name": "Anitha J",
+        "designation": "Software Trainee",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Non-Billable",
+        "skillSet": [
+          "React",
+          "JavaScript"
+        ],
+        "pythonKnowledge": "Ready to learn",
+        "role": "Trainee Developer",
+        "responsibility": "Completing React training modules",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "activityType": true,
+          "learningDetails": true,
+          "skillsUpdated": false,
+          "rndProgress": false,
+          "trainingStatus": false,
+          "benchAvailability": false,
+          "shadowingDetails": false
+        }
+      }
+    ]
+  },
+  {
+    "projectId": 10,
+    "projectName": "Python Training",
+    "teamLeaderEmail": "munish@changepond.com",
+    "approvedBillingFTE": 0.0,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 19,
+        "employeeId": "EMP019",
+        "name": "Prakash S",
+        "designation": "Software Trainee",
+        "utilization": 100,
+        "dailyHours": 8.0,
+        "resourceType": "Non-Billable",
+        "skillSet": [
+          "Python"
+        ],
+        "pythonKnowledge": "Ready to learn",
+        "role": "Trainee Developer",
+        "responsibility": "Completing Python training modules",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "activityType": true,
+          "learningDetails": true,
+          "skillsUpdated": false,
+          "rndProgress": false,
+          "trainingStatus": false,
+          "benchAvailability": false,
+          "shadowingDetails": false
+        }
+      }
+    ]
+  },
+  {
+    "projectId": 12,
+    "projectName": "Client Proposal",
+    "teamLeaderEmail": "gowthaman@changepond.com",
+    "approvedBillingFTE": 0.5,
+    "overallRemarks": "",
+    "employees": [
+      {
+        "id": 20,
+        "employeeId": "EMP020",
+        "name": "Kavya L",
+        "designation": "Business Analyst",
+        "utilization": 50,
+        "dailyHours": 4.0,
+        "resourceType": "Billable",
+        "skillSet": [
+          "Requirements",
+          "Excel"
+        ],
+        "pythonKnowledge": "No",
+        "role": "Business Analyst",
+        "responsibility": "Preparing client proposal documents",
+        "remarks": "",
+        "status": "Pending",
+        "checklist": {
+          "projectDetails": true,
+          "responsibilities": true,
+          "timesheet": false,
+          "billableHours": true,
+          "workProgress": false,
+          "clientApproval": false
+        },
+        "hoursReason": "Partially allocated to this project"
+      }
+    ]
+  }
+]

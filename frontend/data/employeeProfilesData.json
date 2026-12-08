@@ -1,0 +1,751 @@
+[
+  {
+    "id": 1,
+    "personal": {
+      "dateOfBirth": "1998-04-12",
+      "gender": "Female",
+      "bloodGroup": "O+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "keerthana.alagar@gmail.com",
+      "phone": "+91 98400 12345",
+      "address": "12, Anna Nagar West, Chennai, Tamil Nadu 600040",
+      "emergencyContact": {
+        "name": "Alagar R",
+        "relationship": "Father",
+        "phone": "+91 98400 54321"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2021-06-14",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2021-12-14",
+      "totalExperienceYears": 5.5,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "React",
+      "Next.js",
+      "TypeScript",
+      "Tailwind CSS",
+      "REST APIs"
+    ],
+    "certifications": [
+      {
+        "name": "Meta Front-End Developer",
+        "issuer": "Coursera",
+        "year": "2023"
+      },
+      {
+        "name": "AWS Cloud Practitioner",
+        "issuer": "Amazon Web Services",
+        "year": "2024"
+      }
+    ],
+    "education": [
+      {
+        "degree": "B.E. Computer Science",
+        "institution": "Anna University",
+        "year": "2020"
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "personal": {
+      "dateOfBirth": "2000-11-23",
+      "gender": "Not specified",
+      "bloodGroup": "A+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "priya02@gmail.com",
+      "phone": "+91 984634 10542",
+      "address": "19, Velachery Main Road, Chennai 600042, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 977046 30778"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2024-06-03",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2024-12-03",
+      "totalExperienceYears": 3.0,
+      "noticePeriodDays": 30
+    },
+    "skills": [
+      "React",
+      "JavaScript",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 3,
+    "personal": {
+      "dateOfBirth": "2003-04-07",
+      "gender": "Not specified",
+      "bloodGroup": "AB+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "rohit03@gmail.com",
+      "phone": "+91 984951 10813",
+      "address": "26, Tambaram Main Road, Chennai 600045, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 977569 31167"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2026-06-15",
+      "employmentType": "Trainee",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2026-12-15",
+      "totalExperienceYears": 0.5,
+      "noticePeriodDays": 15
+    },
+    "skills": [
+      "HTML",
+      "CSS",
+      "Git"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 4,
+    "personal": {
+      "dateOfBirth": "1996-09-18",
+      "gender": "Not specified",
+      "bloodGroup": "O-",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "divya04@gmail.com",
+      "phone": "+91 985268 11084",
+      "address": "33, Adyar Main Road, Chennai 600020, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 978092 31556"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2022-06-20",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2022-12-20",
+      "totalExperienceYears": 4.5,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "Node.js",
+      "Python",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 5,
+    "personal": {
+      "dateOfBirth": "1992-02-02",
+      "gender": "Not specified",
+      "bloodGroup": "O+",
+      "maritalStatus": "Married",
+      "nationality": "Indian",
+      "personalEmail": "arun05@gmail.com",
+      "phone": "+91 985585 11355",
+      "address": "40, T. Nagar Main Road, Chennai 600017, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 978615 31945"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2019-07-01",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2020-01-01",
+      "totalExperienceYears": 7.5,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "React Native",
+      "Azure",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 6,
+    "personal": {
+      "dateOfBirth": "1999-07-13",
+      "gender": "Not specified",
+      "bloodGroup": "B+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "nithya06@gmail.com",
+      "phone": "+91 985902 11626",
+      "address": "47, Porur Main Road, Chennai 600116, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 979138 32334"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2024-01-22",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2024-07-22",
+      "totalExperienceYears": 3.0,
+      "noticePeriodDays": 30
+    },
+    "skills": [
+      "React Native",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 7,
+    "personal": {
+      "dateOfBirth": "1995-12-24",
+      "gender": "Not specified",
+      "bloodGroup": "A+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "karthik07@gmail.com",
+      "phone": "+91 986219 11897",
+      "address": "54, Guindy Main Road, Chennai 600032, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 979661 32723"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2021-12-06",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2022-06-06",
+      "totalExperienceYears": 5.5,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "SQL",
+      "ServiceNow",
+      "Incident Management",
+      "ITIL"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 8,
+    "personal": {
+      "dateOfBirth": "1998-05-08",
+      "gender": "Not specified",
+      "bloodGroup": "AB+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "meena08@gmail.com",
+      "phone": "+91 986536 12168",
+      "address": "61, Thoraipakkam Main Road, Chennai 600097, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 980184 33112"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2025-07-14",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2026-01-14",
+      "totalExperienceYears": 1.5,
+      "noticePeriodDays": 30
+    },
+    "skills": [
+      "SQL",
+      "Incident Management",
+      "ITIL"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 9,
+    "personal": {
+      "dateOfBirth": "1991-10-19",
+      "gender": "Not specified",
+      "bloodGroup": "O-",
+      "maritalStatus": "Married",
+      "nationality": "Indian",
+      "personalEmail": "kumar09@gmail.com",
+      "phone": "+91 986853 12439",
+      "address": "68, Perungudi Main Road, Chennai 600096, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 980707 33501"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2020-03-16",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2020-09-16",
+      "totalExperienceYears": 7,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "Python",
+      "SQL",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 10,
+    "personal": {
+      "dateOfBirth": "1994-03-03",
+      "gender": "Not specified",
+      "bloodGroup": "O+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "bharathi10@gmail.com",
+      "phone": "+91 987170 12710",
+      "address": "75, Sholinganallur Main Road, Chennai 600119, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 981230 33890"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2023-01-09",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2023-07-09",
+      "totalExperienceYears": 4.0,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "Python",
+      "Power Automate",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 11,
+    "personal": {
+      "dateOfBirth": "1990-08-14",
+      "gender": "Not specified",
+      "bloodGroup": "B+",
+      "maritalStatus": "Married",
+      "nationality": "Indian",
+      "personalEmail": "sanjay11@gmail.com",
+      "phone": "+91 987487 12981",
+      "address": "82, Mylapore Main Road, Chennai 600004, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 981753 34279"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2018-11-05",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2019-05-05",
+      "totalExperienceYears": 8.5,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "Dynamics 365",
+      "C#",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 12,
+    "personal": {
+      "dateOfBirth": "1996-01-25",
+      "gender": "Not specified",
+      "bloodGroup": "A+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "lakshmi12@gmail.com",
+      "phone": "+91 987804 13252",
+      "address": "89, Chromepet Main Road, Chennai 600044, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 982276 34668"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2022-03-14",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2022-09-14",
+      "totalExperienceYears": 5.0,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "Dynamics 365",
+      "JavaScript",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 13,
+    "personal": {
+      "dateOfBirth": "2000-06-09",
+      "gender": "Not specified",
+      "bloodGroup": "AB+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "harish13@gmail.com",
+      "phone": "+91 988121 13523",
+      "address": "6, Vadapalani Main Road, Chennai 600026, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 982799 35057"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2024-09-02",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2025-03-02",
+      "totalExperienceYears": 2.5,
+      "noticePeriodDays": 30
+    },
+    "skills": [
+      "Power Automate",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 14,
+    "personal": {
+      "dateOfBirth": "1992-11-20",
+      "gender": "Not specified",
+      "bloodGroup": "O-",
+      "maritalStatus": "Married",
+      "nationality": "Indian",
+      "personalEmail": "deepa14@gmail.com",
+      "phone": "+91 988438 13794",
+      "address": "13, Medavakkam Main Road, Chennai 600100, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 983322 35446"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2020-09-14",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2021-03-14",
+      "totalExperienceYears": 6.5,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "SQL",
+      "Azure Monitor",
+      "Incident Management",
+      "ITIL"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 15,
+    "personal": {
+      "dateOfBirth": "1995-04-04",
+      "gender": "Not specified",
+      "bloodGroup": "O+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "ganesh15@gmail.com",
+      "phone": "+91 988755 14065",
+      "address": "20, Ashok Nagar Main Road, Chennai 600083, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 983845 35835"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2023-04-17",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2023-10-17",
+      "totalExperienceYears": 4.0,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "SQL",
+      "ServiceNow",
+      "Incident Management",
+      "ITIL"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 16,
+    "personal": {
+      "dateOfBirth": "1999-09-15",
+      "gender": "Not specified",
+      "bloodGroup": "B+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "swetha16@gmail.com",
+      "phone": "+91 989072 14336",
+      "address": "27, Kodambakkam Main Road, Chennai 600024, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 984368 36224"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2025-02-10",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2025-08-10",
+      "totalExperienceYears": 2,
+      "noticePeriodDays": 30
+    },
+    "skills": [
+      "Python",
+      "GenAI",
+      "Git",
+      "REST APIs"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 17,
+    "personal": {
+      "dateOfBirth": "2002-02-26",
+      "gender": "Not specified",
+      "bloodGroup": "A+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "ramesh17@gmail.com",
+      "phone": "+91 989389 14607",
+      "address": "34, Pallavaram Main Road, Chennai 600043, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 984891 36613"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2026-06-15",
+      "employmentType": "Trainee",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2026-12-15",
+      "totalExperienceYears": 0.5,
+      "noticePeriodDays": 15
+    },
+    "skills": [
+      "Python",
+      "Git"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 18,
+    "personal": {
+      "dateOfBirth": "2001-07-10",
+      "gender": "Not specified",
+      "bloodGroup": "AB+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "anitha18@gmail.com",
+      "phone": "+91 989706 14878",
+      "address": "41, Ambattur Main Road, Chennai 600053, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 985414 37002"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2026-07-01",
+      "employmentType": "Trainee",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2027-01-01",
+      "totalExperienceYears": 0.5,
+      "noticePeriodDays": 15
+    },
+    "skills": [
+      "React",
+      "JavaScript",
+      "Git"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 19,
+    "personal": {
+      "dateOfBirth": "2003-12-21",
+      "gender": "Not specified",
+      "bloodGroup": "O-",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "prakash19@gmail.com",
+      "phone": "+91 990023 15149",
+      "address": "48, Nungambakkam Main Road, Chennai 600034, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 985937 37391"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2026-07-01",
+      "employmentType": "Trainee",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "On-site",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2027-01-01",
+      "totalExperienceYears": 0.5,
+      "noticePeriodDays": 15
+    },
+    "skills": [
+      "Python",
+      "Git"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 20,
+    "personal": {
+      "dateOfBirth": "1994-05-05",
+      "gender": "Not specified",
+      "bloodGroup": "O+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "kavya20@gmail.com",
+      "phone": "+91 990340 15420",
+      "address": "55, Kilpauk Main Road, Chennai 600010, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 986460 37780"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2022-06-20",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2022-12-20",
+      "totalExperienceYears": 4.5,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "Requirements",
+      "Excel",
+      "JIRA",
+      "Process Mapping"
+    ],
+    "certifications": [],
+    "education": []
+  }
+]
