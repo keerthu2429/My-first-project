@@ -76,7 +76,13 @@ export type DirectoryEmployee = {
   currentWork: string;
   resourceType: BillingStatus;
   skill: string;
+  /** Team Leader view: this team's share only. Manager view: all work. */
   utilization: number;
+  /**
+   * Team Leader view only: the employee's utilization across all teams, sent
+   * when they also work for another Team Leader.
+   */
+  totalUtilization?: number;
 };
 
 /* ---------- Manager Requests ---------- */

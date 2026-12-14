@@ -3,7 +3,8 @@
 // Session handling shared by login, sign-out, page guards and the API client.
 
 import { useEffect, useState } from "react";
-import { API_BASE_URL } from "./api/client";
+import { API_BASE_URL, USE_MOCK_DATA } from "./api/client";
+import { recordAudit } from "./auditTrail";
 
 export type UserRole = "Manager" | "Team Leader";
 
@@ -49,6 +50,8 @@ export function clearSession() {
 }
 
 export function signOut() {
+  // Mock mode keeps the audit trail in this browser; the backend records POST /auth/logout itself.
+  if (USE_MOCK_DATA && getSessionUser()) recordAudit("Signed Out", "Session", getSessionUser()!.id, "Signed out");
   clearSession();
   window.location.href = "/login";
 }
@@ -81,6 +84,7 @@ export async function login(email: string, password: string, role: UserRole) {
 
   localStorage.setItem(TOKEN_KEY, data.access_token);
   localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+  if (USE_MOCK_DATA) recordAudit("Signed In", "Session", data.user.id, `Signed in as ${data.user.role === "Manager" ? "Reporting Manager" : data.user.role}`);
   return data.user as SessionUser;
 }
 

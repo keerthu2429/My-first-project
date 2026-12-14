@@ -408,12 +408,18 @@ export default function ProjectsWork() {
       return false;
     }
 
-    const totalAllocatedHours = employeeRecords.reduce(
-      (total, employee) =>
-        total +
-        (employee.dailyHours ?? (employee.allocation / 100) * 8),
-      0
+    // Bench time counts as free: adding real work moves hours off the Bench
+    // (same rule as Utilization Gaps). Adding to a Bench item counts everything.
+    const benchItemIds = new Set(
+      data.workItems.filter((item) => item.type === "Bench").map((item) => item.id)
     );
+    const addingToBench = benchItemIds.has(selectedItem.id);
+    const hoursOfRecord = (employee: Employee) =>
+      employee.dailyHours ?? (employee.allocation / 100) * 8;
+
+    const totalAllocatedHours = employeeRecords
+      .filter((employee) => addingToBench || !benchItemIds.has(employee.workItemId))
+      .reduce((total, employee) => total + hoursOfRecord(employee), 0);
 
     const availableHours = Math.max(0, 8 - totalAllocatedHours);
 
@@ -467,14 +473,53 @@ export default function ProjectsWork() {
       );
     }
 
+    // Move time off the Bench if the day would go over 8 hours.
+    let overflow =
+      employeeRecords.reduce((total, employee) => total + hoursOfRecord(employee), 0) +
+      dailyHours -
+      8;
+    const benchChanges = new Map<number, number>();
+    if (!addingToBench) {
+      employeeRecords
+        .filter((employee) => benchItemIds.has(employee.workItemId))
+        .forEach((employee) => {
+          if (overflow <= 0.001) return;
+          const current = hoursOfRecord(employee);
+          const take = Math.min(current, overflow);
+          overflow -= take;
+          benchChanges.set(employee.workItemId, Math.round((current - take) * 100) / 100);
+        });
+    }
+
+    // A Bench entry left with 0 hours is kept (sample data would bring it back)
+    // and is ignored by every screen.
     setData((previous) => ({
       ...previous,
-      employees: [...previous.employees, newAllocation],
+      employees: [
+        ...previous.employees.map((employee) =>
+          employee.id === employeeId && benchChanges.has(employee.workItemId)
+            ? {
+                ...employee,
+                dailyHours: benchChanges.get(employee.workItemId)!,
+                allocation: Number(((benchChanges.get(employee.workItemId)! / 8) * 100).toFixed(1)),
+              }
+            : employee
+        ),
+        newAllocation,
+      ],
     }));
 
     projectsWorkService
       .addAllocation(newAllocation)
       .catch((error) => handleSaveError("add the employee", error));
+    benchChanges.forEach((hours, benchItemId) =>
+      projectsWorkService
+        .updateAllocation(employeeId, benchItemId, {
+          dailyHours: hours,
+          allocation: Number(((hours / 8) * 100).toFixed(1)),
+        })
+        .catch((error) => handleSaveError("update the Bench hours", error))
+    );
 
     return true;
   }

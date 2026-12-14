@@ -2,7 +2,17 @@
 // today; set NEXT_PUBLIC_USE_MOCK_DATA=false to call the real endpoints.
 // Endpoints and payloads are documented in docs/Employee_Utilization_System_Project_Documentation.docx (section 10).
 
-import { apiRequest, isLive, USE_MOCK_DATA } from "./client";
+import { apiDownload, apiRequest, isLive, USE_MOCK_DATA } from "./client";
+import {
+  SYSTEM_USER,
+  auditUsers,
+  filterAudit,
+  listAuditRecords,
+  recordAudit,
+  type AuditFilters,
+  type AuditRecord,
+  type AuditUser,
+} from "../auditTrail";
 import {
   addNotification,
   getNotifications,
@@ -78,6 +88,7 @@ export const API_ENDPOINTS = {
   notifications: "/notifications",
   weeklyRequests: "/weekly-requests",
   settings: "/settings",
+  auditLogs: "/audit-logs",
 } as const;
 
 /* Browser keys used only in mock mode (stand-ins for the backend). */
@@ -163,6 +174,33 @@ function clearLegacyMonthlyData() {
 clearLegacyMonthlyData();
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+/**
+ * Mock mode only: the backend writes audit records itself. Called after a
+ * change has been saved.
+ */
+function audit(action: string, entity: string, entityId: string | number, details: string, system = false) {
+  if (USE_MOCK_DATA) recordAudit(action, entity, entityId, details, system ? SYSTEM_USER : undefined);
+}
+
+const formatHoursText = (hours: number) => `${Math.round(hours * 100) / 100} h/day`;
+
+/** Names for audit details (mock mode): Projects & Work first, then the directory. */
+function workItemName(workItemId: number) {
+  return currentProjectsWork().workItems.find((item) => item.id === workItemId)?.name ?? `Work item #${workItemId}`;
+}
+function employeeName(employeeId: number) {
+  const fromWork = [
+    ...currentProjectsWork().employees,
+    ...(projectsWorkMock as unknown as ProjectsWorkData).employees,
+  ].find((item) => item.id === employeeId)?.name;
+  if (fromWork) return fromWork;
+  const directory = [
+    ...readJson<DirectoryEmployee[]>(ADDED_EMPLOYEES_KEY, []),
+    ...(resourceDirectoryMock as unknown as DirectoryEmployee[]),
+  ];
+  return directory.find((item) => item.id === employeeId)?.name ?? `Employee #${employeeId}`;
+}
 
 /** Mock reads return a fresh copy so screens can't mutate the source data. */
 function mock<T>(data: unknown): Promise<T> {
@@ -258,22 +296,44 @@ export const resourceDirectoryService = {
     );
     if (!leader) return [];
 
-    const ids = new Set(
-      projects.employees
-        .filter((item) => item.teamLeader === leader.name)
-        .map((item) => item.id)
+    // A Team Leader sees only their own share: an employee on two teams at
+    // 4 h each is 50% for each Team Leader (100% in total).
+    const teamAllocations = projects.employees.filter(
+      (item) => item.teamLeader === leader.name && hoursOf(item) > 0
     );
+    const ids = new Set(teamAllocations.map((item) => item.id));
     const directory = await resourceDirectoryService.getEmployees();
-    return directory.filter((employee) => ids.has(employee.id));
+    return directory
+      .filter((employee) => ids.has(employee.id))
+      .map((employee) => {
+        const own = teamAllocations.filter((item) => item.id === employee.id);
+        const hours = own.reduce((total, item) => total + hoursOf(item), 0);
+        const utilization = Math.round((hours / 8) * 100);
+        const names = own
+          .map((item) => projects.workItems.find((work) => work.id === item.workItemId)?.name)
+          .filter(Boolean);
+        return {
+          ...employee,
+          currentWork: names.join(", ") || employee.currentWork,
+          resourceType: own.some((item) => item.billingStatus === "Billable")
+            ? ("Billable" as const)
+            : ("Non-Billable" as const),
+          utilization,
+          ...(employee.utilization !== utilization ? { totalUtilization: employee.utilization } : {}),
+        };
+      });
   },
 
   /** POST /employees (employee + profile details). Mock: saved in this browser. */
   createEmployee: async (input: NewEmployeeInput) => {
     if (isLive("employees")) {
-      return apiRequest<DirectoryEmployee>(API_ENDPOINTS.employees, {
+      const created = await apiRequest<DirectoryEmployee>(API_ENDPOINTS.employees, {
         method: "POST",
         body: input,
       });
+      audit("Employee Added", "Employee", created.employeeId,
+        `${created.name} (${created.employeeId}) added as ${created.designation || "employee"}, ${created.department || "no department"}`);
+      return created;
     }
 
     const existing = await resourceDirectoryService.getEmployees();
@@ -306,6 +366,8 @@ export const resourceDirectoryService = {
       ...readJson<EmployeeProfileDetails[]>(ADDED_PROFILES_KEY, []),
       profileFromInput(created.id, input),
     ]);
+    audit("Employee Added", "Employee", created.employeeId,
+      `${created.name} (${created.employeeId}) added as ${created.designation || "employee"}, ${created.department || "no department"}`);
     return created;
   },
 
@@ -314,12 +376,20 @@ export const resourceDirectoryService = {
    * assignments. Mock: hidden in this browser.
    */
   deleteEmployee: async (id: number) => {
+    // Name for the audit record, read before the employee is gone.
+    const removed = USE_MOCK_DATA
+      ? (await resourceDirectoryService.getEmployees()).find((employee) => employee.id === id)
+      : undefined;
+    const removedText = removed ? `${removed.name} (${removed.employeeId})` : `Employee #${id}`;
+
     if (isLive("employees")) {
       await apiRequest<void>(`${API_ENDPOINTS.employees}/${id}`, { method: "DELETE" });
     }
 
     // Projects & Work is fully on the API: the backend removes allocations too.
     if (!USE_MOCK_DATA) return;
+    audit("Employee Removed", "Employee", removed?.employeeId ?? id,
+      `${removedText} removed, with all work assignments`);
 
     writeJson(DELETED_EMPLOYEES_KEY, [...deletedEmployeeIds(), id]);
 
@@ -416,10 +486,14 @@ export const projectsWorkService = {
         })
       : apiRequest<ProjectsWorkData>(API_ENDPOINTS.projectsWork),
 
-  createWorkItem: (item: WorkItem) =>
-    USE_MOCK_DATA
-      ? mockWrite(item)
-      : apiRequest<WorkItem>(API_ENDPOINTS.workItems, { method: "POST", body: item }),
+  createWorkItem: (item: WorkItem) => {
+    if (!USE_MOCK_DATA) {
+      return apiRequest<WorkItem>(API_ENDPOINTS.workItems, { method: "POST", body: item });
+    }
+    audit("Work Item Created", "Work Item", item.id,
+      `${item.name} (${item.type}, ${item.billingCategory}) · Team Leader: ${item.teamLeaderName || "Manager"}`);
+    return mockWrite(item);
+  },
 
   addAllocation: (allocation: EmployeeAllocation) => {
     if (!USE_MOCK_DATA) {
@@ -429,6 +503,8 @@ export const projectsWorkService = {
       });
     }
     forgetRemovedAllocation(allocation.id, allocation.workItemId);
+    audit("Allocation Added", "Allocation", `${allocation.workItemId}-${allocation.id}`,
+      `${allocation.name} added to ${workItemName(allocation.workItemId)} · ${formatHoursText(allocation.dailyHours ?? (allocation.allocation / 100) * 8)} · ${allocation.billingStatus}`);
     return mockWrite(allocation);
   },
 
@@ -446,6 +522,8 @@ export const projectsWorkService = {
     const removed = removedAllocationKeys();
     removed.add(allocationKeyOf(employeeId, workItemId));
     writeJson(REMOVED_ALLOCATIONS_KEY, [...removed]);
+    audit("Allocation Removed", "Allocation", `${workItemId}-${employeeId}`,
+      `${employeeName(employeeId)} removed from ${workItemName(workItemId)}`);
     return mockWrite(undefined);
   },
 
@@ -453,13 +531,33 @@ export const projectsWorkService = {
     employeeId: number,
     workItemId: number,
     changes: Partial<Pick<EmployeeAllocation, "dailyHours" | "allocation" | "billingStatus">>
-  ) =>
-    USE_MOCK_DATA
-      ? mockWrite(undefined)
-      : apiRequest<void>(
-          `${API_ENDPOINTS.allocations}/${workItemId}/${employeeId}`,
-          { method: "PATCH", body: changes }
-        ),
+  ) => {
+    if (!USE_MOCK_DATA) {
+      return apiRequest<void>(`${API_ENDPOINTS.allocations}/${workItemId}/${employeeId}`, {
+        method: "PATCH",
+        body: changes,
+      });
+    }
+    // The screen saves its own copy afterwards, so the stored values are still the old ones.
+    const before = currentProjectsWork().employees.find(
+      (item) => item.id === employeeId && item.workItemId === workItemId
+    );
+    const oldHours = before ? hoursOf(before) : undefined;
+    const newHours = changes.dailyHours ?? (changes.allocation !== undefined ? (changes.allocation / 100) * 8 : undefined);
+    const parts = [
+      newHours !== undefined && newHours !== oldHours
+        ? `${oldHours !== undefined ? `${formatHoursText(oldHours)} -> ` : "hours set to "}${formatHoursText(newHours)}`
+        : "",
+      changes.billingStatus && changes.billingStatus !== before?.billingStatus
+        ? `${before ? `${before.billingStatus} -> ` : "billing status set to "}${changes.billingStatus}`
+        : "",
+    ].filter(Boolean);
+    if (parts.length) {
+      audit("Allocation Updated", "Allocation", `${workItemId}-${employeeId}`,
+        `${employeeName(employeeId)} on ${workItemName(workItemId)}: ${parts.join(", ")}`);
+    }
+    return mockWrite(undefined);
+  },
 };
 
 
@@ -505,6 +603,8 @@ export const managerRequestsService = {
       request,
       ...readJson<ManagerRequest[]>(MANAGER_REQUESTS_KEY, []),
     ]);
+    audit("Monthly Request Sent", "Request", request.id,
+      `${input.type} (${input.month} ${input.year}) sent to ${request.recipients || "no recipients"} · deadline ${formatDate(input.deadline)}`);
     request.recipientEmails?.forEach((email) =>
       addNotification({
         recipientRole: "TeamLeader",
@@ -529,6 +629,8 @@ export const managerRequestsService = {
     const settings = readSettings();
     settings.requests.enabled = enabled;
     writeSettings(settings);
+    audit(enabled ? "Automatic Requests Enabled" : "Automatic Requests Disabled", "Settings", "requests",
+      `Automatic requests ${enabled ? "switched on" : "switched off"}`);
     const data = await managerRequestsService.getAll();
     return data.weeklyRequest;
   },
@@ -549,6 +651,7 @@ export const managerRequestsService = {
     const settings = readSettings();
     settings.requests = { ...settings.requests, ...clean };
     writeSettings(settings);
+    audit("Request Schedule Changed", "Settings", "requests", "Automatic request schedule changed");
     const data = await managerRequestsService.getAll();
     return data.weeklyRequest;
   },
@@ -581,6 +684,9 @@ function writeSettings(settings: AppSettings) {
   window.dispatchEvent(new Event("settingsUpdated"));
 }
 
+/** "billingStatuses" -> "billing statuses" for audit details. */
+const settingLabel = (key: string) => key.replace(/([A-Z])/g, " $1").toLowerCase();
+
 /** Settings can only be changed by the Reporting Manager. */
 function requireManager() {
   if (getSessionUser()?.role !== "Manager") {
@@ -604,7 +710,13 @@ export const settingsService = {
       window.dispatchEvent(new Event("settingsUpdated"));
       return withDefaults(saved);
     }
+    const before = readSettings();
     writeSettings(clean);
+    const changed = (Object.keys(clean) as (keyof AppSettings)[]).filter(
+      (key) => JSON.stringify(before[key]) !== JSON.stringify(clean[key])
+    );
+    audit("Settings Saved", "Settings", "settings",
+      changed.length ? `Changed: ${changed.map(settingLabel).join(", ")}` : "Saved with no changes");
     return clean;
   },
 
@@ -616,6 +728,7 @@ export const settingsService = {
     localStorage.removeItem(WEEKLY_ENABLED_KEY);
     localStorage.removeItem(WEEKLY_SCHEDULE_KEY);
     window.dispatchEvent(new Event("settingsUpdated"));
+    audit("Settings Reset", "Settings", "settings", "All settings reset to defaults");
     return readSettings();
   },
 };
@@ -725,6 +838,7 @@ export const myTeamService = {
       return projects;
     }
 
+    const previous = teamDetails(email);
     const others = readJson<TeamUpdateProject[]>(myTeamKey(email), []).filter(
       (saved) => !projects.some((project) => project.projectId === saved.projectId)
     );
@@ -752,10 +866,32 @@ export const myTeamService = {
         next.billingStatus !== allocation.billingStatus
       ) {
         changed = true;
+        const parts = [
+          next.dailyHours !== hoursOf(allocation)
+            ? `${formatHoursText(hoursOf(allocation))} -> ${formatHoursText(next.dailyHours)}`
+            : "",
+          next.billingStatus !== allocation.billingStatus
+            ? `${allocation.billingStatus} -> ${next.billingStatus}`
+            : "",
+        ].filter(Boolean);
+        if (parts.length) {
+          audit("Allocation Updated", "Allocation", `${allocation.workItemId}-${allocation.id}`,
+            `${allocation.name} on ${workItemName(allocation.workItemId)}: ${parts.join(", ")} (My Team Update)`);
+        }
       }
       return next;
     });
     if (changed) writeJson(PROJECTS_WORK_STORAGE_KEY, { ...current, employees });
+
+    // A project whose employees all became Submitted was just submitted.
+    const allSubmitted = (project?: TeamUpdateProject) =>
+      !!project && project.employees.length > 0 && project.employees.every((e) => e.status === "Submitted");
+    projects.forEach((project) => {
+      if (allSubmitted(project) && !allSubmitted(previous.get(project.projectId))) {
+        audit("Project Submitted", "Team Update", project.projectId,
+          `${project.projectName}: team details submitted (${project.employees.length} employee${project.employees.length === 1 ? "" : "s"})`);
+      }
+    });
     return projects;
   },
 
@@ -817,6 +953,8 @@ export const submissionsService = {
     const { reportName, ...record } = input;
     const submission = saveSubmission(record);
     const resubmitted = submission.revision > 1;
+    audit(resubmitted ? "Monthly Request Resubmitted" : "Monthly Request Submitted", "Submission", submission.id,
+      `${input.teamLeaderName}: ${reportName || `${input.month} ${input.year} report`}${resubmitted ? ` (revision ${submission.revision})` : ""}`);
     addNotification({
       recipientRole: "Manager",
       recipientEmail: "manager",
@@ -842,6 +980,8 @@ export const submissionsService = {
     }
     const updated = reviewSubmission(submissionId, decision, comment);
     const name = reportName || `${updated.month} ${updated.year} report`;
+    audit(decision === "Approved" ? "Monthly Request Approved" : "Monthly Changes Requested", "Submission", submissionId,
+      `${updated.teamLeaderName}: ${name}${decision === "Approved" ? "" : ` · comment: ${updated.managerComment}`}`);
     addNotification({
       recipientRole: "TeamLeader",
       recipientEmail: normalizeEmail(updated.teamLeaderEmail),
@@ -1078,6 +1218,15 @@ export const weeklyRequestsService = {
     }
     saveWeeklyRequests(result.requests);
 
+    if (result.sent.length > 0) {
+      audit("Automatic Request Sent", "Weekly Request", result.sent[0].id,
+        `Sent to ${result.sent.map((request) => request.teamLeaderName).join(", ")} · deadline ${formatDate(result.sent[0].deadline)}`, true);
+    }
+    result.closed.forEach((request) =>
+      audit("Automatic Request Closed", "Weekly Request", request.id,
+        `${request.teamLeaderName} (${formatWeek(request)}): ${request.closureReason}`, true)
+    );
+
     result.sent.forEach((request) =>
       addNotification({
         recipientRole: "TeamLeader",
@@ -1161,6 +1310,8 @@ export const weeklyRequestsService = {
 
     const updated = submitWeekly(current, details, new Date());
     saveWeeklyRequests(all.map((request) => (request.id === id ? updated : request)));
+    audit(updated.revision > 1 ? "Automatic Request Resubmitted" : "Automatic Request Submitted", "Weekly Request", id,
+      `${updated.teamLeaderName}: team update for ${formatWeek(updated)}${updated.revision > 1 ? ` (revision ${updated.revision})` : ""}`);
 
     addNotification({
       recipientRole: "Manager",
@@ -1188,6 +1339,8 @@ export const weeklyRequestsService = {
     const updated = changeDeadline(current, deadline, new Date());
     if (updated === current) return current;
     saveWeeklyRequests(all.map((request) => (request.id === id ? updated : request)));
+    audit("Deadline Changed", "Weekly Request", id,
+      `${updated.teamLeaderName} (${formatWeek(updated)}): ${formatDate(current.deadline)} -> ${formatDate(updated.deadline)}`);
 
     addNotification({
       recipientRole: "TeamLeader",
@@ -1214,6 +1367,8 @@ export const weeklyRequestsService = {
 
     const updated = reviewWeekly(current, decision, comment, new Date());
     saveWeeklyRequests(all.map((request) => (request.id === id ? updated : request)));
+    audit(decision === "Approved" ? "Automatic Request Approved" : "Automatic Changes Requested", "Weekly Request", id,
+      `${updated.teamLeaderName} (${formatWeek(updated)})${decision === "Approved" ? "" : ` · comment: ${updated.managerComment}`}`);
 
     addNotification({
       recipientRole: "TeamLeader",
@@ -1357,9 +1512,51 @@ export const utilizationGapsService = {
     });
     forgetRemovedAllocation(employeeId, workItemId);
     writeJson(PROJECTS_WORK_STORAGE_KEY, { ...projects, employees: [...employees, allocation] });
+    audit("Allocation Added", "Allocation", `${workItemId}-${employeeId}`,
+      `${allocation.name} added to ${workItem.name} · ${formatHoursText(hours)} · ${billingStatus} (Utilization Gaps)${benchChanges.length ? " · hours moved off Bench" : ""}`);
     return allocation;
   },
 };
 
 export type { RequestSchedule, WeeklyDetails, WeeklyRequest };
 export type { AppNotification, BillingStatus, TeamLeaderSubmission };
+
+/* ---------- Audit Trail (Reporting Manager only, read only) ---------- */
+
+export type AuditPage = { items: AuditRecord[]; total: number; page: number; pageSize: number };
+
+function auditQuery(filters: AuditFilters, extra: Record<string, string | number> = {}) {
+  const params = new URLSearchParams();
+  if (filters.userId !== undefined && filters.userId !== "") params.set("userId", String(filters.userId));
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+  Object.entries(extra).forEach(([key, value]) => params.set(key, String(value)));
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+export const auditTrailService = {
+  /** GET /audit-logs: newest first, one page. */
+  list: async (filters: AuditFilters, page = 1, pageSize = 50): Promise<AuditPage> => {
+    if (!USE_MOCK_DATA) {
+      return apiRequest<AuditPage>(`${API_ENDPOINTS.auditLogs}${auditQuery(filters, { page, pageSize })}`);
+    }
+    const all = filterAudit(listAuditRecords(), filters);
+    return { items: all.slice((page - 1) * pageSize, page * pageSize), total: all.length, page, pageSize };
+  },
+
+  /** GET /audit-logs/users: everyone in the records, for the user filter. */
+  users: async (): Promise<AuditUser[]> => {
+    if (!USE_MOCK_DATA) return apiRequest<AuditUser[]>(`${API_ENDPOINTS.auditLogs}/users`);
+    return auditUsers(listAuditRecords());
+  },
+
+  /** GET /audit-logs/export: every matching record as an .xlsx file. */
+  exportExcel: async (filters: AuditFilters, filterText: string): Promise<Blob> => {
+    if (!USE_MOCK_DATA) {
+      return apiDownload(`${API_ENDPOINTS.auditLogs}/export${auditQuery(filters)}`);
+    }
+    const { buildAuditExcel } = await import("../auditExcel");
+    return buildAuditExcel(filterAudit(listAuditRecords(), filters), filterText);
+  },
+};

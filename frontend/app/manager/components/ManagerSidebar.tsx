@@ -38,7 +38,7 @@ const menuItems = [
   {
     name: "Audit Trail",
     icon: "◷",
-    href: null,
+    href: "/manager/audit-trail",
   },
   {
     name: "Settings",

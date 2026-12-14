@@ -138,13 +138,34 @@ export default function AddEmployeeModal({
   );
 
   // Allocated hours per employee across all work items (Available = 8 - allocated).
+  // Bench time counts as free (adding work moves it off the Bench), except
+  // when adding to a Bench item itself.
   const allocatedById = useMemo(() => {
-    const totals = new Map<number, number>();
-    employees.forEach((employee) =>
-      totals.set(employee.id, (totals.get(employee.id) ?? 0) + hoursOf(employee))
+    const benchIds = new Set(
+      workItems.filter((item) => item.type === "Bench").map((item) => item.id)
     );
+    const countBench = selectedItem.type === "Bench";
+    const totals = new Map<number, number>();
+    employees.forEach((employee) => {
+      if (!countBench && benchIds.has(employee.workItemId)) return;
+      totals.set(employee.id, (totals.get(employee.id) ?? 0) + hoursOf(employee));
+    });
     return totals;
-  }, [employees]);
+  }, [employees, workItems, selectedItem.type]);
+
+  // Hours each employee currently has on the Bench (shown as "on Bench").
+  const benchById = useMemo(() => {
+    const benchIds = new Set(
+      workItems.filter((item) => item.type === "Bench").map((item) => item.id)
+    );
+    const totals = new Map<number, number>();
+    employees
+      .filter((employee) => benchIds.has(employee.workItemId))
+      .forEach((employee) =>
+        totals.set(employee.id, (totals.get(employee.id) ?? 0) + hoursOf(employee))
+      );
+    return totals;
+  }, [employees, workItems]);
 
   const candidates = availableEmployees
     .map((employee) => {
@@ -175,14 +196,7 @@ export default function AddEmployeeModal({
   );
 
   const currentAllocatedHours = selectedEmployee
-    ? employees
-        .filter((employee) => employee.id === selectedEmployee.id)
-        .reduce(
-          (total, employee) =>
-            total +
-            (employee.dailyHours ?? (employee.allocation / 100) * 8),
-          0
-        )
+    ? allocatedById.get(selectedEmployee.id) ?? 0
     : 0;
 
   const availableHours = Math.max(0, 8 - currentAllocatedHours);
@@ -410,6 +424,11 @@ export default function AddEmployeeModal({
                       </span>
                       <span className="block truncate text-[11px] text-gray-500">
                         EMP{String(employee.id).padStart(3, "0")} · {employee.designation || "No designation"}
+                        {selectedItem.type !== "Bench" && (benchById.get(employee.id) ?? 0) > 0 && (
+                          <span className="ml-1 rounded bg-slate-100 px-1 font-semibold text-slate-600">
+                            {(benchById.get(employee.id) ?? 0).toFixed(1)}h on Bench
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="w-28 shrink-0 text-[10px] font-semibold text-[#68438A]">
@@ -500,6 +519,13 @@ export default function AddEmployeeModal({
                     : "0%"}
                 </span>
               </div>
+              {selectedEmployee &&
+                selectedItem.type !== "Bench" &&
+                (benchById.get(selectedEmployee.id) ?? 0) > 0 && (
+                  <p className="mt-1 text-[11px] text-slate-500">
+                    Bench time counts as free. Hours added here are moved off the Bench.
+                  </p>
+                )}
             </div>
           </div>
 

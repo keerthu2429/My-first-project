@@ -82,3 +82,39 @@ export async function apiRequest<T>(
     ? (undefined as T)
     : ((await response.json()) as T);
 }
+
+/** GET a file (e.g. an Excel export) from the backend as a Blob. */
+export async function apiDownload(path: string): Promise<Blob> {
+  if (!API_BASE_URL) {
+    throw new ApiError(0, "Backend API URL is not configured.");
+  }
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  } catch {
+    throw new ApiError(0, "Unable to reach the server. Please check your connection.");
+  }
+  if (response.status === 401 && typeof window !== "undefined") {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("user");
+    window.location.href = "/login";
+    throw new ApiError(401, "Your session has expired. Please sign in again.");
+  }
+  if (!response.ok) {
+    const text = await response.text().catch(() => "");
+    let message = text || response.statusText;
+    try {
+      const parsed = JSON.parse(text);
+      if (typeof parsed.detail === "string") message = parsed.detail;
+    } catch {
+      // not JSON
+    }
+    throw new ApiError(response.status, message);
+  }
+  return response.blob();
+}

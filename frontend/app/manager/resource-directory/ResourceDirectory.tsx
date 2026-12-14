@@ -23,6 +23,7 @@ type Employee = {
   resourceType: string;
   skill: string;
   utilization: number;
+  totalUtilization?: number;
 };
 
 type EmployeeForm = {
@@ -579,6 +580,14 @@ export default function ResourceDirectory({
                             <span>{employee.utilization}%</span>
 
                           </div>
+                          {employee.totalUtilization !== undefined && (
+                            <p
+                              className="mt-1 text-xs text-gray-500"
+                              title="This employee also works for another Team Leader"
+                            >
+                              Total {employee.totalUtilization}% (shared)
+                            </p>
+                          )}
                         </td>
 
                         <td className="px-5 py-4">
