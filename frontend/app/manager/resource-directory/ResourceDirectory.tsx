@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useSettings } from "../../../lib/useSettings";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { resourceDirectoryService } from "../../../lib/api/services";
@@ -96,6 +97,7 @@ const emptyForm: EmployeeForm = {
 export default function ResourceDirectory({
   role,
 }: ResourceDirectoryProps) {
+  const settings = useSettings();
   const router = useRouter();
   const [activeMenu, setActiveMenu] = useState("Resource Directory");
 
@@ -448,8 +450,13 @@ export default function ResourceDirectory({
                   className="rounded-lg border px-3 py-2 text-sm"
                 >
                   <option value="All">All Resource Types</option>
-                  <option value="Billable">Billable</option>
-                  <option value="Non-Billable">Non-Billable</option>
+                  {settings.resourceTypes
+                    .filter((item) => item.isActive)
+                    .map((item) => (
+                      <option key={item.id} value={item.name}>
+                        {item.name}
+                      </option>
+                    ))}
                 </select>
 
                 <select
@@ -751,6 +758,13 @@ export default function ResourceDirectory({
                                       : undefined
                                 }
                                 value={form[field.key]}
+                                list={
+                                  field.key === "designation"
+                                    ? "directory-designations"
+                                    : field.key === "skill"
+                                      ? "directory-skills"
+                                      : undefined
+                                }
                                 onChange={(e) =>
                                   setForm((previous) => ({
                                     ...previous,
@@ -765,6 +779,22 @@ export default function ResourceDirectory({
                         </div>
                       </fieldset>
                     ))}
+
+                    {/* Suggestions from Settings; any value can still be typed. */}
+                    <datalist id="directory-designations">
+                      {settings.designations
+                        .filter((item) => item.isActive)
+                        .map((item) => (
+                          <option key={item.id} value={item.name} />
+                        ))}
+                    </datalist>
+                    <datalist id="directory-skills">
+                      {settings.skills
+                        .filter((item) => item.isActive)
+                        .map((item) => (
+                          <option key={item.id} value={item.name} />
+                        ))}
+                    </datalist>
 
                     {formError && (
                       <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">

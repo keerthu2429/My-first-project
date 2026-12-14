@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import ProjectsWork from "../components/ProjectsWork";
 import ManagerHeader from "../components/ManagerHeader";
 import ManagerSidebar from "../components/ManagerSidebar";
+import DashboardAttention, { QuickActions } from "./DashboardAttention";
 import { dashboardService } from "../../../lib/api/services";
 import type { DashboardSummary } from "../../../lib/api/types";
 
@@ -147,7 +148,8 @@ export default function ManagerDashboard() {
           {/* MANAGER DASHBOARD */}
           {activeMenu === "Manager Dashboard" ? (
             <>
-              {/* Welcome Section */}
+              {/* Welcome Section + quick actions */}
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
                 <h2 className="text-xl sm:text-2xl font-bold text-[#38234F]">
                   Welcome to the Manager Portal
@@ -156,6 +158,9 @@ export default function ManagerDashboard() {
                 <p className="text-sm text-gray-500 mt-1">
                   Get a complete overview of your team and resource utilization.
                 </p>
+              </div>
+
+              <QuickActions />
               </div>
 
               {/* Headcount Overview */}
@@ -187,6 +192,9 @@ export default function ManagerDashboard() {
                   ))}
                 </div>
               </div>
+
+              {/* Needs attention + latest request status per Team Leader */}
+              <DashboardAttention />
 
               {/* Utilization Overview */}
               <div>

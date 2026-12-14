@@ -1,4 +1,5 @@
 import type { RequestEvent, RequestStatus } from "../requestStatus";
+import type { RequestFrequency, Weekday } from "../weeklyRequests";
 // Shared data contracts. The mock JSON in /data and the future backend API
 // must both return exactly these shapes. See docs/Employee_Utilization_System_Project_Documentation.docx (section 10).
 
@@ -81,9 +82,18 @@ export type DirectoryEmployee = {
 /* ---------- Manager Requests ---------- */
 
 export type ManagerRequestsData = {
+  /** Automatic request schedule set by the Reporting Manager. */
   weeklyRequest: {
     enabled: boolean;
-    frequency: string;
+    frequency: RequestFrequency;
+    /** Days the requests are sent (Daily, Weekly, Twice a week). */
+    sendDays: Weekday[];
+    /** Monthly: day of the month the request is sent (1 to 28). */
+    monthDay: number;
+    /** Days after the send day that Team Leaders have to submit. */
+    deadlineDays: number;
+    /** Reminder to Team Leaders on the deadline day. */
+    dueReminder?: boolean;
     recipients: string;
     lastSent: ISODate;
     nextScheduled: ISODate;
@@ -111,6 +121,8 @@ export type ManagerRequest = {
   deadline: ISODate;
   status: string;
   message?: string;
+  /** When the request was sent (ISO timestamp). */
+  sentAt?: string;
 };
 
 /** Body of POST /requests. */
@@ -180,6 +192,8 @@ export type TeamUpdateEmployee = {
   remarks: string;
   /** Required when a Billable employee works under 8 hours. */
   hoursReason?: string;
+  /** Most hours this employee can work on this project (8 minus their other work). */
+  availableHours?: number;
   status: string;
   checklist: Record<string, boolean>;
 };

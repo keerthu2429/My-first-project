@@ -17,14 +17,28 @@ import {
   type TeamLeaderSubmission,
 } from "../submissionStorage";
 import {
+  changeDeadline,
   reviewWeekly,
   runWeeklyCycle,
   submitWeekly,
+  validateSchedule,
+  type RequestSchedule,
   type WeeklyDetails,
   type WeeklyRequest,
 } from "../weeklyRequests";
+import { formatDate } from "../format";
+import { getSessionUser } from "../auth";
+import { validateSettings, withDefaults, type AppSettings } from "../settings";
 import { buildDashboardSummary } from "./dashboard";
+import type { ReportSource } from "../reports/teamReport";
 import { requestStatus } from "../requestStatus";
+import { findParentId } from "../hierarchy";
+import {
+  FULL_DAY_HOURS,
+  allocationHours,
+  buildUtilizationGaps,
+  freeHoursOf,
+} from "../utilizationGaps";
 import type {
   BillingStatus,
   DashboardSummary,
@@ -38,6 +52,7 @@ import type {
   NewEmployeeInput,
   ProjectsWorkData,
   TeamLeaderRequest,
+  TeamUpdateEmployee,
   TeamUpdateProject,
   WorkItem,
 } from "./types";
@@ -62,11 +77,16 @@ export const API_ENDPOINTS = {
   submissions: "/submissions",
   notifications: "/notifications",
   weeklyRequests: "/weekly-requests",
+  settings: "/settings",
 } as const;
 
 /* Browser keys used only in mock mode (stand-ins for the backend). */
 const MANAGER_REQUESTS_KEY = "monthlyRequests_v2";
+/* Request settings saved before the Settings screen existed (read once to carry them over). */
 const WEEKLY_ENABLED_KEY = "weeklyRequestEnabled";
+const WEEKLY_SCHEDULE_KEY = "weeklySchedule_v1";
+/** All settings the Reporting Manager changed on the Settings screen (mock mode). */
+const SETTINGS_KEY = "appSettings_v1";
 const ADDED_EMPLOYEES_KEY = "resourceDirectoryAdded_v1";
 const ADDED_PROFILES_KEY = "employeeProfilesAdded_v1";
 /** Ids of employees deleted in mock mode (their mock JSON records stay hidden). */
@@ -75,11 +95,35 @@ const DELETED_EMPLOYEES_KEY = "employeesDeleted_v1";
 const deletedEmployeeIds = () =>
   new Set(readJson<number[]>(DELETED_EMPLOYEES_KEY, []));
 
-/** Drops allocations of deleted employees from Projects & Work data. */
+/**
+ * Allocations removed in Projects & Work (mock mode), as "employeeId:workItemId".
+ * Kept so the mock JSON does not bring them back when saved data is merged.
+ */
+const REMOVED_ALLOCATIONS_KEY = "allocationsRemoved_v1";
+
+const allocationKeyOf = (employeeId: number, workItemId: number) => `${employeeId}:${workItemId}`;
+const removedAllocationKeys = () =>
+  new Set(readJson<string[]>(REMOVED_ALLOCATIONS_KEY, []));
+
+/** The allocation was added again: stop hiding it. */
+function forgetRemovedAllocation(employeeId: number, workItemId: number) {
+  const removed = removedAllocationKeys();
+  if (removed.delete(allocationKeyOf(employeeId, workItemId))) {
+    writeJson(REMOVED_ALLOCATIONS_KEY, [...removed]);
+  }
+}
+
+/** Drops allocations of deleted employees and removed allocations from Projects & Work data. */
 function withoutDeleted(data: ProjectsWorkData): ProjectsWorkData {
   const deleted = deletedEmployeeIds();
-  if (deleted.size === 0) return data;
-  return { ...data, employees: data.employees.filter((e) => !deleted.has(e.id)) };
+  const removed = removedAllocationKeys();
+  if (deleted.size === 0 && removed.size === 0) return data;
+  return {
+    ...data,
+    employees: data.employees.filter(
+      (e) => !deleted.has(e.id) && !removed.has(allocationKeyOf(e.id, e.workItemId))
+    ),
+  };
 }
 const myTeamKey = (email: string) => `myTeamUpdate_v3_${email}`;
 
@@ -148,7 +192,9 @@ async function withAllocationSummary(list: DirectoryEmployee[]) {
   );
 
   return list.map((employee) => {
-    const allocations = projects.employees.filter((item) => item.id === employee.id);
+    const allocations = projects.employees.filter(
+      (item) => item.id === employee.id && (item.dailyHours ?? item.allocation) > 0
+    );
     if (allocations.length === 0) return employee;
 
     const hours = allocations.reduce(
@@ -363,7 +409,11 @@ export const dashboardService = {
 export const projectsWorkService = {
   getAll: async () =>
     USE_MOCK_DATA
-      ? withoutDeleted(await mock<ProjectsWorkData>(projectsWorkMock))
+      ? withoutDeleted({
+          ...(await mock<ProjectsWorkData>(projectsWorkMock)),
+          // Work types are managed on the Settings screen.
+          workTypes: readSettings().workTypes,
+        })
       : apiRequest<ProjectsWorkData>(API_ENDPOINTS.projectsWork),
 
   createWorkItem: (item: WorkItem) =>
@@ -371,13 +421,33 @@ export const projectsWorkService = {
       ? mockWrite(item)
       : apiRequest<WorkItem>(API_ENDPOINTS.workItems, { method: "POST", body: item }),
 
-  addAllocation: (allocation: EmployeeAllocation) =>
-    USE_MOCK_DATA
-      ? mockWrite(allocation)
-      : apiRequest<EmployeeAllocation>(API_ENDPOINTS.allocations, {
-          method: "POST",
-          body: allocation,
-        }),
+  addAllocation: (allocation: EmployeeAllocation) => {
+    if (!USE_MOCK_DATA) {
+      return apiRequest<EmployeeAllocation>(API_ENDPOINTS.allocations, {
+        method: "POST",
+        body: allocation,
+      });
+    }
+    forgetRemovedAllocation(allocation.id, allocation.workItemId);
+    return mockWrite(allocation);
+  },
+
+  /**
+   * DELETE /allocations/{workItemId}/{employeeId}: takes the employee off the
+   * work item. In mock mode the screen saves the updated list; this records the
+   * removal so the sample data does not bring the allocation back.
+   */
+  removeAllocation: (employeeId: number, workItemId: number) => {
+    if (!USE_MOCK_DATA) {
+      return apiRequest<void>(`${API_ENDPOINTS.allocations}/${workItemId}/${employeeId}`, {
+        method: "DELETE",
+      });
+    }
+    const removed = removedAllocationKeys();
+    removed.add(allocationKeyOf(employeeId, workItemId));
+    writeJson(REMOVED_ALLOCATIONS_KEY, [...removed]);
+    return mockWrite(undefined);
+  },
 
   updateAllocation: (
     employeeId: number,
@@ -406,8 +476,7 @@ export const managerRequestsService = {
       ...created,
       ...data.requestHistory.filter((item) => !ids.has(item.id)),
     ];
-    const weekly = readJson<boolean | null>(WEEKLY_ENABLED_KEY, null);
-    if (weekly !== null) data.weeklyRequest.enabled = weekly;
+    Object.assign(data.weeklyRequest, readSettings().requests);
     return data;
   },
 
@@ -430,6 +499,7 @@ export const managerRequestsService = {
       deadline: input.deadline,
       status: "Pending",
       message: input.message,
+      sentAt: new Date().toISOString(),
     };
     writeJson(MANAGER_REQUESTS_KEY, [
       request,
@@ -455,15 +525,130 @@ export const managerRequestsService = {
         { method: "PATCH", body: { enabled } }
       );
     }
-    writeJson(WEEKLY_ENABLED_KEY, enabled);
+    requireManager();
+    const settings = readSettings();
+    settings.requests.enabled = enabled;
+    writeSettings(settings);
+    const data = await managerRequestsService.getAll();
+    return data.weeklyRequest;
+  },
+
+  /**
+   * PATCH /requests/weekly-settings with { frequency, sendDays, deadlineDays }.
+   * Applies to requests sent from now on; existing requests keep their deadline.
+   */
+  setSchedule: async (schedule: RequestSchedule) => {
+    const clean = validateSchedule(schedule);
+    if (!USE_MOCK_DATA) {
+      return apiRequest<ManagerRequestsData["weeklyRequest"]>(
+        API_ENDPOINTS.weeklySettings,
+        { method: "PATCH", body: clean }
+      );
+    }
+    requireManager();
+    const settings = readSettings();
+    settings.requests = { ...settings.requests, ...clean };
+    writeSettings(settings);
     const data = await managerRequestsService.getAll();
     return data.weeklyRequest;
   },
 };
 
+/* ---------- Settings (Reporting Manager only) ---------- */
+
+/** Saved settings (mock mode) on top of data/settingsData.json. */
+function readSettings(): AppSettings {
+  const saved = readJson<Partial<AppSettings> | null>(SETTINGS_KEY, null);
+  if (saved) return withDefaults(saved);
+
+  // First run: carry over request settings saved by the older Requests screen.
+  const settings = withDefaults(null);
+  const enabled = readJson<boolean | null>(WEEKLY_ENABLED_KEY, null);
+  if (enabled !== null) settings.requests.enabled = enabled;
+  const schedule = readJson<RequestSchedule | null>(WEEKLY_SCHEDULE_KEY, null);
+  if (schedule) {
+    try {
+      Object.assign(settings.requests, validateSchedule({ ...schedule, monthDay: schedule.monthDay ?? 1 }));
+    } catch {
+      /* keep the defaults */
+    }
+  }
+  return settings;
+}
+
+function writeSettings(settings: AppSettings) {
+  writeJson(SETTINGS_KEY, settings);
+  window.dispatchEvent(new Event("settingsUpdated"));
+}
+
+/** Settings can only be changed by the Reporting Manager. */
+function requireManager() {
+  if (getSessionUser()?.role !== "Manager") {
+    throw new Error("Only the Reporting Manager can change settings.");
+  }
+}
+
+export const settingsService = {
+  /** GET /settings: used by every screen that shows a managed list. */
+  get: async (): Promise<AppSettings> => {
+    if (!USE_MOCK_DATA) return withDefaults(await apiRequest<AppSettings>(API_ENDPOINTS.settings));
+    return readSettings();
+  },
+
+  /** PUT /settings (Reporting Manager only). Returns the cleaned settings. */
+  save: async (settings: AppSettings): Promise<AppSettings> => {
+    requireManager();
+    const clean = validateSettings(settings);
+    if (!USE_MOCK_DATA) {
+      const saved = await apiRequest<AppSettings>(API_ENDPOINTS.settings, { method: "PUT", body: clean });
+      window.dispatchEvent(new Event("settingsUpdated"));
+      return withDefaults(saved);
+    }
+    writeSettings(clean);
+    return clean;
+  },
+
+  /** Back to data/settingsData.json (mock mode). */
+  reset: async (): Promise<AppSettings> => {
+    requireManager();
+    if (!USE_MOCK_DATA) return settingsService.save(withDefaults(null));
+    localStorage.removeItem(SETTINGS_KEY);
+    localStorage.removeItem(WEEKLY_ENABLED_KEY);
+    localStorage.removeItem(WEEKLY_SCHEDULE_KEY);
+    window.dispatchEvent(new Event("settingsUpdated"));
+    return readSettings();
+  },
+};
+
+/** Projects & Work as currently shown on that screen (mock mode). */
+function currentProjectsWork(): ProjectsWorkData {
+  return mergeSavedProjectsWork(structuredClone(projectsWorkMock) as ProjectsWorkData, readSavedProjectsWork());
+}
+
+const hoursOf = (allocation: EmployeeAllocation) =>
+  allocation.dailyHours ?? (allocation.allocation / 100) * 8;
+const roundHours = (hours: number) => Math.round(hours * 100) / 100;
+
+/** Team Leader details per project: saved edits first, then the sample data. */
+function teamDetails(email: string) {
+  const byProject = new Map<number, TeamUpdateProject>();
+  readJson<TeamUpdateProject[]>(myTeamKey(email), []).forEach((project) =>
+    byProject.set(project.projectId, project)
+  );
+  (structuredClone(myTeamUpdateMock) as unknown as TeamUpdateProject[]).forEach((project) => {
+    if (!byProject.has(project.projectId)) byProject.set(project.projectId, project);
+  });
+  return byProject;
+}
+
 export const myTeamService = {
-  /** Mock: the Team Leader's projects with edits saved in this browser. */
-  getProjects: async (teamLeaderEmail: string) => {
+  /**
+   * The Team Leader's projects. Mock mode: the team list, hours, utilization and
+   * Billable / Non-Billable status come from Projects & Work (one source for the
+   * whole app); the Team Leader's own details (skills, role, remarks, checklist,
+   * approved billing) come from My Team Update.
+   */
+  getProjects: async (teamLeaderEmail: string): Promise<TeamUpdateProject[]> => {
     const email = normalizeEmail(teamLeaderEmail);
 
     if (!USE_MOCK_DATA) {
@@ -472,20 +657,106 @@ export const myTeamService = {
       );
     }
 
-    const projects = (await mock<TeamUpdateProject[]>(myTeamUpdateMock)).filter(
-      (project) => normalizeEmail(project.teamLeaderEmail) === email
+    const projects = currentProjectsWork();
+    const leader = projects.teamLeaders.find((item) => normalizeEmail(item.email) === email);
+    if (!leader) return [];
+
+    const details = teamDetails(email);
+    const directory = new Map(
+      ((await mock<DirectoryEmployee[]>(resourceDirectoryMock)) as DirectoryEmployee[])
+        .concat(readJson<DirectoryEmployee[]>(ADDED_EMPLOYEES_KEY, []))
+        .map((employee) => [employee.id, employee])
     );
-    const saved = readJson<TeamUpdateProject[]>(myTeamKey(email), []).filter(
-      (project) => normalizeEmail(project.teamLeaderEmail) === email
+
+    return projects.workItems
+      .filter((item) => item.teamLeaderName === leader.name)
+      .map((item) => {
+        const saved = details.get(item.id);
+        const employees = projects.employees
+          .filter((allocation) => allocation.workItemId === item.id)
+          .map((allocation) => {
+            const previous = saved?.employees.find((employee) => employee.id === allocation.id);
+            const entry = directory.get(allocation.id);
+            const otherHours = projects.employees
+              .filter((other) => other.id === allocation.id && other.workItemId !== item.id)
+              .reduce((total, other) => total + hoursOf(other), 0);
+
+            return {
+              // Team Leader details (defaults for someone new to the project)
+              employeeId: entry?.employeeId ?? `EMP${String(allocation.id).padStart(3, "0")}`,
+              skillSet: entry?.skill ? entry.skill.split(",").map((skill) => skill.trim()).filter(Boolean) : [],
+              pythonKnowledge: "",
+              role: "",
+              responsibility: "",
+              remarks: "",
+              status: "Pending",
+              checklist: {},
+              ...previous,
+              // Always from Projects & Work
+              id: allocation.id,
+              name: allocation.name,
+              designation: allocation.designation || previous?.designation || entry?.designation || "",
+              dailyHours: roundHours(hoursOf(allocation)),
+              utilization: Math.round(allocation.allocation),
+              resourceType: allocation.billingStatus,
+              availableHours: roundHours(Math.max(0, 8 - otherHours)),
+            } satisfies TeamUpdateEmployee;
+          });
+
+        return {
+          projectId: item.id,
+          projectName: item.name,
+          teamLeaderEmail: email,
+          approvedBillingFTE: saved?.approvedBillingFTE ?? 0,
+          overallRemarks: saved?.overallRemarks ?? "",
+          employees,
+        };
+      });
+  },
+
+  /**
+   * Saves the Team Leader's projects. Hours and Billable / Non-Billable changes
+   * are written to Projects & Work too, so every screen shows the same values.
+   */
+  saveAll: async (teamLeaderEmail: string, projects: TeamUpdateProject[]) => {
+    const email = normalizeEmail(teamLeaderEmail);
+    if (!USE_MOCK_DATA) {
+      await Promise.all(projects.map((project) => myTeamService.saveProject(email, project)));
+      return projects;
+    }
+
+    const others = readJson<TeamUpdateProject[]>(myTeamKey(email), []).filter(
+      (saved) => !projects.some((project) => project.projectId === saved.projectId)
     );
-    const savedIds = new Set(saved.map((project) => project.projectId));
-    const deleted = deletedEmployeeIds();
-    return [...saved, ...projects.filter((p) => !savedIds.has(p.projectId))].map(
-      (project) => ({
-        ...project,
-        employees: project.employees.filter((employee) => !deleted.has(employee.id)),
-      })
+    writeJson(myTeamKey(email), [...projects, ...others]);
+
+    const current = currentProjectsWork();
+    const changes = new Map<string, TeamUpdateEmployee>();
+    projects.forEach((project) =>
+      project.employees.forEach((employee) => changes.set(`${employee.id}:${project.projectId}`, employee))
     );
+    let changed = false;
+    const employees = current.employees.map((allocation) => {
+      const update = changes.get(`${allocation.id}:${allocation.workItemId}`);
+      if (!update) return allocation;
+      const dailyHours = roundHours(update.dailyHours);
+      const next = {
+        ...allocation,
+        dailyHours,
+        allocation: Number(((dailyHours / 8) * 100).toFixed(1)),
+        billingStatus: update.resourceType,
+      };
+      if (
+        next.dailyHours !== allocation.dailyHours ||
+        next.allocation !== allocation.allocation ||
+        next.billingStatus !== allocation.billingStatus
+      ) {
+        changed = true;
+      }
+      return next;
+    });
+    if (changed) writeJson(PROJECTS_WORK_STORAGE_KEY, { ...current, employees });
+    return projects;
   },
 
   /** PUT /team-leader/projects/{projectId} */
@@ -496,12 +767,7 @@ export const myTeamService = {
         { method: "PUT", body: project }
       );
     }
-    const email = normalizeEmail(teamLeaderEmail);
-    const current = await myTeamService.getProjects(email);
-    writeJson(
-      myTeamKey(email),
-      current.map((item) => (item.projectId === project.projectId ? project : item))
-    );
+    await myTeamService.saveAll(teamLeaderEmail, [project]);
     return project;
   },
 
@@ -796,25 +1062,28 @@ export const weeklyRequestsService = {
     if (!USE_MOCK_DATA) return { sent: [], closed: [] };
 
     const data = await mock<ManagerRequestsData>(managerRequestsMock);
-    const enabled =
-      readJson<boolean | null>(WEEKLY_ENABLED_KEY, null) ?? data.weeklyRequest.enabled;
+    const settings = readSettings().requests;
     const before = readJson<WeeklyRequest[]>(WEEKLY_REQUESTS_KEY, []);
     const result = runWeeklyCycle(
       before,
       data.teamLeaders.map((leader) => ({ name: leader.name, email: leader.email })),
       now,
-      enabled
+      settings.enabled,
+      settings,
+      settings.dueReminder
     );
 
-    if (result.sent.length === 0 && result.closed.length === 0) return result;
+    if (result.sent.length === 0 && result.closed.length === 0 && result.reminded.length === 0) {
+      return result;
+    }
     saveWeeklyRequests(result.requests);
 
     result.sent.forEach((request) =>
       addNotification({
         recipientRole: "TeamLeader",
         recipientEmail: request.teamLeaderEmail,
-        title: "New Weekly Request",
-        message: `Please submit your weekly update for ${formatWeek(request)} by ${formatShortDate(request.deadline)}.`,
+        title: "New Team Update Request",
+        message: `Please submit your team update by ${formatDate(request.deadline)} (end of day).`,
         link: "/teamleader/requests",
       })
     );
@@ -822,24 +1091,33 @@ export const weeklyRequestsService = {
       addNotification({
         recipientRole: "Manager",
         recipientEmail: "manager",
-        title: "Weekly Request Sent",
-        message: `This week's request (${formatWeek(result.sent[0])}) was sent to ${result.sent.length} Team Leader${result.sent.length > 1 ? "s" : ""}.`,
+        title: "Team Update Request Sent",
+        message: `A request was sent to ${result.sent.length} Team Leader${result.sent.length > 1 ? "s" : ""}. Deadline: ${formatDate(result.sent[0].deadline)}.`,
         link: "/manager/requests",
       });
     }
+    result.reminded.forEach((request) =>
+      addNotification({
+        recipientRole: "TeamLeader",
+        recipientEmail: request.teamLeaderEmail,
+        title: "Request Due Today",
+        message: `Your team update request (${formatWeek(request)}) is due today. Please submit it before the end of the day.`,
+        link: "/teamleader/requests",
+      })
+    );
     result.closed.forEach((request) => {
       addNotification({
         recipientRole: "TeamLeader",
         recipientEmail: request.teamLeaderEmail,
         title: "Weekly Request Closed",
-        message: `Your weekly request for ${formatWeek(request)} was closed: ${request.closureReason}.`,
+        message: `Your request for ${formatWeek(request)} was closed: ${request.closureReason}.`,
         link: "/teamleader/requests",
       });
       addNotification({
         recipientRole: "Manager",
         recipientEmail: "manager",
         title: "Weekly Request Closed",
-        message: `${request.teamLeaderName}'s weekly request for ${formatWeek(request)} was closed: ${request.closureReason}.`,
+        message: `${request.teamLeaderName}'s request for ${formatWeek(request)} was closed: ${request.closureReason}.`,
         link: "/manager/requests",
       });
     });
@@ -888,8 +1166,35 @@ export const weeklyRequestsService = {
       recipientRole: "Manager",
       recipientEmail: "manager",
       title: updated.revision > 1 ? "Weekly Request Resubmitted" : "Weekly Request Submitted",
-      message: `${updated.teamLeaderName} ${updated.revision > 1 ? `resubmitted (revision ${updated.revision})` : "submitted"} the weekly update for ${formatWeek(updated)}. Please review it.`,
+      message: `${updated.teamLeaderName} ${updated.revision > 1 ? `resubmitted (revision ${updated.revision})` : "submitted"} the team update for ${formatWeek(updated)}. Please review it.`,
       link: "/manager/requests",
+    });
+    return updated;
+  },
+
+  /** PATCH /weekly-requests/{id}/deadline */
+  setDeadline: async (id: string, deadline: string) => {
+    if (!USE_MOCK_DATA) {
+      return apiRequest<WeeklyRequest>(
+        `${API_ENDPOINTS.weeklyRequests}/${encodeURIComponent(id)}/deadline`,
+        { method: "PATCH", body: { deadline } }
+      );
+    }
+
+    const all = readJson<WeeklyRequest[]>(WEEKLY_REQUESTS_KEY, []);
+    const current = all.find((request) => request.id === id);
+    if (!current) throw new Error("Request not found.");
+
+    const updated = changeDeadline(current, deadline, new Date());
+    if (updated === current) return current;
+    saveWeeklyRequests(all.map((request) => (request.id === id ? updated : request)));
+
+    addNotification({
+      recipientRole: "TeamLeader",
+      recipientEmail: updated.teamLeaderEmail,
+      title: "Request Deadline Changed",
+      message: `The deadline for your team update request (${formatShortDate(updated.weekStart)}) is now ${formatDate(updated.deadline)}.`,
+      link: "/teamleader/requests",
     });
     return updated;
   },
@@ -916,7 +1221,7 @@ export const weeklyRequestsService = {
       title: decision === "Approved" ? "Weekly Request Approved" : "Weekly Changes Requested",
       message:
         decision === "Approved"
-          ? `Your weekly update for ${formatWeek(updated)} was approved.`
+          ? `Your team update for ${formatWeek(updated)} was approved.`
           : `Changes requested for ${formatWeek(updated)}: ${updated.managerComment}. Please update and resubmit by ${formatShortDate(updated.deadline)}.`,
       link: "/teamleader/requests",
     });
@@ -924,5 +1229,137 @@ export const weeklyRequestsService = {
   },
 };
 
-export type { WeeklyDetails, WeeklyRequest };
+/** Everything the Team Allocation & Utilization Report needs, current as of now. */
+export const reportsService = {
+  getSource: async (): Promise<ReportSource> => {
+    const [projectsData, directory] = await Promise.all([
+      projectsWorkService.getAll(),
+      resourceDirectoryService.getEmployees(),
+    ]);
+    // Mock mode: include the edits saved on the Projects & Work screen.
+    const projects = USE_MOCK_DATA
+      ? mergeSavedProjectsWork(projectsData, readSavedProjectsWork())
+      : projectsData;
+    const teamProjects = (
+      await Promise.all(
+        projects.teamLeaders.map((leader) =>
+          myTeamService.getProjects(leader.email).catch(() => [] as TeamUpdateProject[])
+        )
+      )
+    ).flat();
+    return { projects, directory, teamProjects };
+  },
+};
+
+/** Projects & Work as every screen sees it (mock: sample data + edits saved in this browser). */
+async function loadProjectsWork(): Promise<ProjectsWorkData> {
+  const data = await projectsWorkService.getAll();
+  return USE_MOCK_DATA ? mergeSavedProjectsWork(data, readSavedProjectsWork()) : data;
+}
+
+export type AddToWorkInput = {
+  employeeId: number;
+  workItemId: number;
+  dailyHours: number;
+  billingStatus: BillingStatus;
+};
+
+/** Utilization Gaps: everyone not at exactly 100%, and adding them to work. */
+export const utilizationGapsService = {
+  getAll: async () => {
+    const [projects, directory] = await Promise.all([
+      loadProjectsWork(),
+      resourceDirectoryService.getEmployees(),
+    ]);
+    return { rows: buildUtilizationGaps(directory, projects), projects };
+  },
+
+  /**
+   * Adds the employee to a work item. Same rules as Projects & Work: at most
+   * 8 hours a day in total. Hours taken from free time first, then from Bench.
+   */
+  addToWork: async ({ employeeId, workItemId, dailyHours, billingStatus }: AddToWorkInput) => {
+    const projects = await loadProjectsWork();
+    const workItem = projects.workItems.find((item) => item.id === workItemId);
+    if (!workItem) throw new Error("Work item not found.");
+
+    const types = new Map(projects.workItems.map((item) => [item.id, item.type]));
+    const own = projects.employees.filter((item) => item.id === employeeId);
+    if (own.some((item) => item.workItemId === workItemId)) {
+      throw new Error(`This employee is already on ${workItem.name}.`);
+    }
+
+    const free = freeHoursOf(
+      own.map((item) => ({ type: types.get(item.workItemId) ?? "", hours: allocationHours(item) }))
+    );
+    const hours = Math.round(dailyHours * 100) / 100;
+    if (!Number.isFinite(hours) || hours <= 0 || hours > free) {
+      throw new Error(`Enter between 0.1 and ${free} hours (the hours still free for this employee).`);
+    }
+
+    const directory = await resourceDirectoryService.getEmployees();
+    const person = directory.find((employee) => employee.id === employeeId) ?? own[0];
+    if (!person) throw new Error("Employee not found.");
+
+    const allocation: EmployeeAllocation = {
+      id: employeeId,
+      name: person.name,
+      teamLeader: workItem.teamLeaderName || "Manager",
+      workItemId,
+      designation: person.designation ?? "",
+      reportsToEmployeeId: null,
+      dailyHours: hours,
+      allocation: Number(((hours / FULL_DAY_HOURS) * 100).toFixed(1)),
+      billingStatus,
+    };
+    allocation.reportsToEmployeeId = findParentId(
+      [...projects.employees.filter((item) => item.workItemId === workItemId), allocation],
+      employeeId
+    );
+
+    // Move time off the bench if the day would go over 8 hours.
+    let overflow =
+      own.reduce((total, item) => total + allocationHours(item), 0) + hours - FULL_DAY_HOURS;
+    const benchChanges: { workItemId: number; dailyHours: number }[] = [];
+    own
+      .filter((item) => types.get(item.workItemId) === "Bench")
+      .forEach((item) => {
+        if (overflow <= 0.001) return;
+        const current = allocationHours(item);
+        const take = Math.min(current, overflow);
+        overflow -= take;
+        benchChanges.push({ workItemId: item.workItemId, dailyHours: Math.round((current - take) * 100) / 100 });
+      });
+
+    if (!USE_MOCK_DATA) {
+      await projectsWorkService.addAllocation(allocation);
+      await Promise.all(
+        benchChanges.map((change) =>
+          projectsWorkService.updateAllocation(employeeId, change.workItemId, {
+            dailyHours: change.dailyHours,
+            allocation: Number(((change.dailyHours / FULL_DAY_HOURS) * 100).toFixed(1)),
+          })
+        )
+      );
+      return allocation;
+    }
+
+    // A Bench entry with 0 hours is kept (sample data would bring it back) and ignored by every screen.
+    const benchById = new Map(benchChanges.map((change) => [change.workItemId, change.dailyHours]));
+    const employees = projects.employees.map((item) => {
+        if (item.id !== employeeId || !benchById.has(item.workItemId)) return item;
+        const left = benchById.get(item.workItemId)!;
+        return {
+          ...item,
+          dailyHours: left,
+          allocation: Number(((left / FULL_DAY_HOURS) * 100).toFixed(1)),
+        };
+    });
+    forgetRemovedAllocation(employeeId, workItemId);
+    writeJson(PROJECTS_WORK_STORAGE_KEY, { ...projects, employees: [...employees, allocation] });
+    return allocation;
+  },
+};
+
+export type { RequestSchedule, WeeklyDetails, WeeklyRequest };
 export type { AppNotification, BillingStatus, TeamLeaderSubmission };

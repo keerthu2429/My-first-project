@@ -5,11 +5,13 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import ManagerHeader from "../components/ManagerHeader";
 import ManagerSidebar from "../components/ManagerSidebar";
-import WeeklyRequestsPanel from "./WeeklyRequestsPanel";
+import WeeklyRequestsPanel, { WeeklyRequestModal, canChangeDeadline } from "./WeeklyRequestsPanel";
 import {
   RequestTimeline,
   StatusBadge,
   weeklyStatus,
+  formatTimestamp,
+  formatWeekRange,
 } from "../../components/WeeklyRequestParts";
 
 import {
@@ -22,11 +24,12 @@ import {
 import type { ManagerRequest } from "../../../lib/api/types";
 import { formatDate } from "../../../lib/format";
 import {
+  REQUEST_STATUSES,
   isAwaitingReview,
   requestStatus,
   type RequestStatus,
 } from "../../../lib/requestStatus";
-import { weekStartOf } from "../../../lib/weeklyRequests";
+import { deadlineLabel, toISODate } from "../../../lib/weeklyRequests";
 
 type TeamLeader = {
   id: number;
@@ -58,6 +61,30 @@ const months = [
 
 const normalize = (email: string) => email.trim().toLowerCase();
 
+const TYPE_FILTERS = ["All", "Automatic", "Monthly"] as const;
+type TypeFilter = (typeof TYPE_FILTERS)[number];
+const STATUS_FILTERS: ("All" | RequestStatus)[] = ["All", ...REQUEST_STATUSES];
+
+/** One row of the shared Request History: one Team Leader on one sent request. */
+type HistoryRow = {
+  key: string;
+  kind: "Automatic" | "Monthly";
+  name: string;
+  period: string;
+  teamLeader: string;
+  status: RequestStatus;
+  sentAt?: string;
+  deadline: string;
+  /** Show the countdown under the deadline (request still open). */
+  open: boolean;
+  submittedAt?: string;
+  revision: number;
+  approvedAt?: string;
+  closureReason?: string;
+  /** Opens the detail / review popup; absent when there is nothing to show yet. */
+  view?: () => void;
+};
+
 export default function Requests() {
   const [activeMenu, setActiveMenu] = useState("Requests");
 
@@ -71,6 +98,8 @@ export default function Requests() {
     recipient: RecipientStatus;
   } | null>(null);
 
+  const [showCreateModal, setShowCreateModal] = useState(false);
+
   // Monthly requests, Team Leaders and submissions (mock JSON or API).
   useEffect(() => {
     const load = () => {
@@ -79,6 +108,12 @@ export default function Requests() {
         .then((data) => {
           setTeamLeaders(data.teamLeaders);
           setHistory(data.requestHistory);
+          // Dashboard "Request an Update" opens the create form (?create=monthly).
+          const params = new URLSearchParams(window.location.search);
+          if (params.get("create") === "monthly") {
+            setShowCreateModal(true);
+            window.history.replaceState(null, "", window.location.pathname);
+          }
         })
         .catch((error) => console.error("Unable to load requests:", error));
 
@@ -117,7 +152,6 @@ export default function Requests() {
 
   // Create request modal
 
-  const [showCreateModal, setShowCreateModal] = useState(false);
 
   const [reportName, setReportName] = useState("");
   const [deadline, setDeadline] = useState("");
@@ -125,7 +159,7 @@ export default function Requests() {
   const [createError, setCreateError] = useState("");
   const [creating, setCreating] = useState(false);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = toISODate(new Date());
 
   const closeCreateModal = () => {
     setShowCreateModal(false);
@@ -153,10 +187,62 @@ export default function Requests() {
       };
     });
 
+  // Shared Request History: automatic and monthly requests, newest first.
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>("All");
+  const [statusFilter, setStatusFilter] = useState<"All" | RequestStatus>("All");
+  const [viewingWeeklyId, setViewingWeeklyId] = useState<string | null>(null);
+  const viewingWeekly = weeklyRequests.find((item) => item.id === viewingWeeklyId) ?? null;
+
+  const historyRows: HistoryRow[] = [
+    ...weeklyRequests.map((item): HistoryRow => ({
+      key: `w_${item.id}`,
+      kind: "Automatic",
+      name: "Automatic Request",
+      period: formatWeekRange(item),
+      teamLeader: item.teamLeaderName,
+      status: weeklyStatus(item),
+      sentAt: item.sentAt,
+      deadline: item.deadline,
+      open: canChangeDeadline(item) && item.status !== "Submitted",
+      submittedAt: item.submittedAt,
+      revision: item.revision,
+      approvedAt: item.status === "Approved" ? item.reviewedAt : undefined,
+      closureReason: item.closureReason,
+      view: () => {
+        setViewingWeeklyId(item.id);
+        setReviewNotice("");
+      },
+    })),
+    ...history.flatMap((request) =>
+      recipientsOf(request).map((recipient): HistoryRow => {
+        const submission = recipient.submission;
+        return {
+          key: `m_${request.id}_${recipient.email}`,
+          kind: "Monthly",
+          name: request.type,
+          period: `${request.month} ${request.year}`,
+          teamLeader: recipient.name,
+          status: recipient.status,
+          // Older requests have no sentAt; their id is the creation time.
+          sentAt: request.sentAt ?? (request.id > 1e12 ? new Date(request.id).toISOString() : undefined),
+          deadline: request.deadline,
+          open: !submission || submission.status === "Changes Requested",
+          submittedAt: submission?.submittedAt,
+          revision: submission?.revision ?? 0,
+          approvedAt: submission?.status === "Approved" ? submission.reviewedAt : undefined,
+          view: submission ? () => openSubmission(request, recipient) : undefined,
+        };
+      })
+    ),
+  ]
+    .filter((row) => typeFilter === "All" || row.kind === typeFilter)
+    .filter((row) => statusFilter === "All" || row.status === statusFilter)
+    .sort((a, b) => (b.sentAt ?? "").localeCompare(a.sentAt ?? ""));
+
   // Summary card values.
-  const thisWeek = weeklyRequests.filter(
-    (request) => request.weekStart === weekStartOf(new Date())
-  );
+  // Latest automatic request period (the list is sorted newest first).
+  const latestPeriod = weeklyRequests[0]?.weekStart;
+  const thisWeek = weeklyRequests.filter((request) => request.weekStart === latestPeriod);
   const weeklyApproved = thisWeek.filter((request) => weeklyStatus(request) === "Approved").length;
   const weeklyAwaiting = thisWeek.filter((request) => isAwaitingReview(weeklyStatus(request))).length;
   const latestMonthly = history[0];
@@ -297,7 +383,7 @@ export default function Requests() {
               <h1 className="text-2xl font-bold text-[#34243F]">Requests</h1>
 
               <p className="text-sm text-gray-500 mt-1">
-                Weekly requests are sent automatically. Monthly requests are created by you.
+                Automatic requests follow the schedule in Settings. Monthly requests are created by you.
               </p>
             </div>
 
@@ -314,14 +400,14 @@ export default function Requests() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-7">
             <SummaryCard
-              label="Weekly Requests"
+              label="Automatic Requests"
               value={String(thisWeek.length)}
-              hint="Sent this week"
+              hint={thisWeek.length ? `Latest, due ${formatDate(thisWeek[0].deadline)}` : "None sent yet"}
             />
             <SummaryCard
-              label="Weekly Request Status"
+              label="Automatic Request Status"
               value={thisWeek.length ? `${weeklyApproved} of ${thisWeek.length}` : "—"}
-              hint={`Approved this week · ${weeklyAwaiting} awaiting review`}
+              hint={`Approved (latest) · ${weeklyAwaiting} awaiting review`}
               tone="text-green-600"
             />
             <SummaryCard
@@ -345,15 +431,43 @@ export default function Requests() {
 
           <WeeklyRequestsPanel />
 
-          {/* Monthly Requests */}
+          {/* Request History (automatic and monthly) */}
 
           <section className="bg-white border border-[#E8E1ED] rounded-xl p-4 sm:p-6 shadow-sm">
-            <div className="mb-5">
-              <h2 className="text-lg font-bold text-[#34243F]">Monthly Requests</h2>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-[#34243F]">Request History</h2>
+                <p className="text-sm text-gray-500 mt-1">
+                  Every request sent to Team Leaders, with submission and approval times.
+                </p>
+              </div>
 
-              <p className="text-sm text-gray-500 mt-1">
-                Review each Team Leader&apos;s submission: approve it or send it back with comments.
-              </p>
+              <div className="flex flex-wrap gap-3">
+                <select
+                  aria-label="Request type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as TypeFilter)}
+                  className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#68438A]"
+                >
+                  {TYPE_FILTERS.map((item) => (
+                    <option key={item} value={item}>
+                      {item === "All" ? "All requests" : `${item} requests`}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as "All" | RequestStatus)}
+                  className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-[#68438A]"
+                >
+                  {STATUS_FILTERS.map((item) => (
+                    <option key={item} value={item}>
+                      {item === "All" ? "All statuses" : item}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {reviewNotice && (
@@ -361,50 +475,66 @@ export default function Requests() {
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[750px] text-sm text-left">
-                <thead>
-                  <tr className="bg-[#F7F3FA] text-gray-600">
-                    <th className="p-4 font-semibold">Report Name</th>
-                    <th className="p-4 font-semibold">Deadline</th>
-                    <th className="p-4 font-semibold">Team Leaders</th>
+              <table className="w-full min-w-[960px] text-left text-sm">
+                <thead className="bg-[#F5F0F9] text-[#34243F]">
+                  <tr>
+                    <th className="p-3 font-semibold">Request</th>
+                    <th className="p-3 font-semibold">Team Leader</th>
+                    <th className="p-3 font-semibold">Status</th>
+                    <th className="p-3 font-semibold">Sent</th>
+                    <th className="p-3 font-semibold">Deadline</th>
+                    <th className="p-3 font-semibold">Team Leader Submitted</th>
+                    <th className="p-3 font-semibold">Reporting Manager Approved</th>
+                    <th className="p-3 font-semibold">Action</th>
                   </tr>
                 </thead>
-
-                <tbody>
-                  {history.map((item) => (
-                    <tr key={item.id} className="border-b border-gray-100 align-top">
-                      <td className="p-4 font-medium text-gray-800">{item.type}</td>
-
-                      <td className="p-4 text-gray-600 whitespace-nowrap">
-                        {formatDate(item.deadline)}
+                <tbody className="divide-y divide-gray-100">
+                  {historyRows.map((row) => (
+                    <tr key={row.key} className="align-top">
+                      <td className="p-3">
+                        <p className="font-medium text-gray-800">{row.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {row.kind === "Monthly" ? `Monthly · ${row.period}` : row.period}
+                        </p>
                       </td>
-
-                      <td className="p-4">
-                        <ul className="space-y-2">
-                          {recipientsOf(item).map((recipient) => (
-                            <li key={recipient.email} className="flex flex-wrap items-center gap-3">
-                              <span className="w-28 font-medium text-gray-700">{recipient.name}</span>
-                              <StatusBadge status={recipient.status} />
-                              {recipient.submission && (
-                                <button
-                                  type="button"
-                                  onClick={() => openSubmission(item, recipient)}
-                                  className="text-xs font-semibold text-[#68438A] hover:underline"
-                                >
-                                  {isAwaitingReview(recipient.status) ? "Review" : "View"}
-                                </button>
-                              )}
-                            </li>
-                          ))}
-                        </ul>
+                      <td className="p-3">{row.teamLeader}</td>
+                      <td className="p-3">
+                        <StatusBadge status={row.status} />
+                        {row.closureReason && (
+                          <span className="mt-1 block text-xs text-gray-500">{row.closureReason}</span>
+                        )}
+                      </td>
+                      <td className="p-3 text-gray-600">{formatTimestamp(row.sentAt)}</td>
+                      <td className="p-3 whitespace-nowrap">
+                        <span className="text-gray-700">{formatDate(row.deadline)}</span>
+                        {row.open && <DeadlineHint label={deadlineLabel(row.deadline, today)} />}
+                      </td>
+                      <td className="p-3 text-gray-600">
+                        {formatTimestamp(row.submittedAt)}
+                        {row.submittedAt && row.revision > 1 && (
+                          <span className="block text-xs text-gray-400">Revision {row.revision}</span>
+                        )}
+                      </td>
+                      <td className="p-3 text-gray-600">{formatTimestamp(row.approvedAt)}</td>
+                      <td className="p-3">
+                        {row.view ? (
+                          <button
+                            type="button"
+                            onClick={row.view}
+                            className="font-semibold text-[#68438A] hover:underline"
+                          >
+                            {isAwaitingReview(row.status) ? "Review" : "View"}
+                          </button>
+                        ) : (
+                          <span className="text-gray-400">—</span>
+                        )}
                       </td>
                     </tr>
                   ))}
-
-                  {history.length === 0 && (
+                  {historyRows.length === 0 && (
                     <tr>
-                      <td colSpan={3} className="p-8 text-center text-gray-500">
-                        No monthly requests yet. Use &quot;Create Monthly Request&quot; to send one.
+                      <td colSpan={8} className="p-8 text-center text-gray-500">
+                        No requests yet.
                       </td>
                     </tr>
                   )}
@@ -414,6 +544,16 @@ export default function Requests() {
           </section>
         </main>
       </div>
+
+      {viewingWeekly && (
+        <WeeklyRequestModal
+          key={viewingWeekly.id}
+          request={viewingWeekly}
+          today={today}
+          onClose={() => setViewingWeeklyId(null)}
+          onNotice={setReviewNotice}
+        />
+      )}
 
       {/* Create Monthly Request Modal */}
 
@@ -705,6 +845,16 @@ export default function Requests() {
       )}
     </div>
   );
+}
+
+function DeadlineHint({ label }: { label: string }) {
+  const tone =
+    label === "Deadline passed"
+      ? "text-gray-500"
+      : label === "Due today" || label === "Due tomorrow"
+        ? "text-red-600"
+        : "text-orange-600";
+  return <span className={`block text-xs font-semibold ${tone}`}>{label}</span>;
 }
 
 function SummaryCard({

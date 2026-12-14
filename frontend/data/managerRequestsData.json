@@ -1,7 +1,10 @@
 {
   "weeklyRequest": {
     "enabled": true,
-    "frequency": "Every 7 Days",
+    "frequency": "Weekly",
+    "sendDays": ["Monday"],
+    "monthDay": 1,
+    "deadlineDays": 6,
     "recipients": "All Team Leaders",
     "lastSent": "2026-11-25",
     "nextScheduled": "2026-12-02"

@@ -4,11 +4,13 @@
 import { SidebarToggle } from "../../components/AppSidebar";
 import { useRequireRole } from "../../../lib/auth";
 import { useWeeklyScheduler } from "../../../lib/useWeeklyScheduler";
+import { useSettings } from "../../../lib/useSettings";
 
 import NotificationBell from "../../components/NotificationBell";
 
 export default function ManagerHeader() {
   const user = useRequireRole("Manager");
+  const { organisationName } = useSettings();
   useWeeklyScheduler();
 
   const userName = user?.name || "Manager";
@@ -23,7 +25,7 @@ export default function ManagerHeader() {
           Manager Dashboard
         </h1>
         <p className="hidden sm:block truncate text-xs text-gray-500">
-          Team Allocation & Utilization Report
+          {organisationName} · Team Allocation & Utilization Report
         </p>
       </div>
         </div>

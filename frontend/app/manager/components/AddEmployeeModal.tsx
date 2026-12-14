@@ -1,6 +1,8 @@
 
 "use client";
 
+import { useSettings } from "../../../lib/useSettings";
+import { optionsWith } from "../../../lib/settings";
 import { useEffect, useMemo, useState } from "react";
 import { resourceDirectoryService } from "../../../lib/api/services";
 import type { DirectoryEmployee } from "../../../lib/api/types";
@@ -69,6 +71,7 @@ export default function AddEmployeeModal({
   onClose,
   onAddExisting,
 }: AddEmployeeModalProps) {
+  const settings = useSettings();
   const [selectedEmployeeId, setSelectedEmployeeId] = useState("");
   const [designation, setDesignation] = useState("");
   const [reportsToEmployeeId, setReportsToEmployeeId] = useState("");
@@ -444,8 +447,17 @@ export default function AddEmployeeModal({
               value={designation}
               onChange={(event) => handleDesignationChange(event.target.value)}
               placeholder="Example: Senior Software Developer"
+              list="designation-options"
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
             />
+            {/* Suggestions from Settings; any designation can still be typed. */}
+            <datalist id="designation-options">
+              {settings.designations
+                .filter((item) => item.isActive)
+                .map((item) => (
+                  <option key={item.id} value={item.name} />
+                ))}
+            </datalist>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -460,8 +472,11 @@ export default function AddEmployeeModal({
                 }
                 className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
               >
-                <option value="Billable">Billable</option>
-                <option value="Non-Billable">Non-Billable</option>
+                {optionsWith(settings.billingStatuses, billingStatus).map((status) => (
+                  <option key={status} value={status}>
+                    {status}
+                  </option>
+                ))}
               </select>
             </div>
 

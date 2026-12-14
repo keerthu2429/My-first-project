@@ -8,6 +8,7 @@ import { formatDate } from "../../../lib/format";
 import TeamLeaderHeader from "../components/TeamLeaderHeader";
 import TeamLeaderSidebar from "../components/TeamLeaderSidebar";
 import WeeklyRequestsPanel from "./WeeklyRequestsPanel";
+import { deadlineLabel, toISODate } from "../../../lib/weeklyRequests";
 
 import { getSessionUser } from "../../../lib/auth";
 import {
@@ -18,6 +19,7 @@ import {
 import {
   REQUEST_STATUSES,
   REQUEST_STATUS_TEXT,
+  isOpenForTeamLeader,
   type RequestEvent,
   type RequestStatus,
 } from "../../../lib/requestStatus";
@@ -60,13 +62,17 @@ export default function TeamLeaderRequestsPage() {
 
   const [loading, setLoading] = useState(true);
   const [weeklyRequests, setWeeklyRequests] = useState<WeeklyRequest[]>([]);
+  const [today, setToday] = useState("");
 
   // Weekly requests (refreshed when the scheduler sends or closes one).
   useEffect(() => {
     const loadWeekly = () => {
       weeklyRequestsService
         .list(getSessionUser()?.email ?? "")
-        .then(setWeeklyRequests)
+        .then((list) => {
+          setWeeklyRequests(list);
+          setToday(toISODate(new Date()));
+        })
         .catch((error) => console.error("Unable to load weekly requests:", error));
     };
 
@@ -121,7 +127,11 @@ export default function TeamLeaderRequestsPage() {
   };
 
   // Summary card values.
-  const currentWeek = weeklyRequests[0];
+  // Nearest open request, otherwise the latest one.
+  const currentWeek =
+    [...weeklyRequests]
+      .filter((request) => isOpenForTeamLeader(statusOfWeek(request)))
+      .sort((a, b) => a.deadline.localeCompare(b.deadline))[0] ?? weeklyRequests[0];
   const weeklyStatus = currentWeek ? statusOfWeek(currentWeek) : "—";
   const monthlyCounts = countStatuses(requests.map((request) => request.status));
   const weeklyCounts = countStatuses(
@@ -150,14 +160,18 @@ export default function TeamLeaderRequestsPage() {
           {/* Summary Cards */}
           <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <SummaryCard
-              label="Weekly Requests"
+              label="Automatic Requests"
               value={String(weeklyRequests.length)}
-              hint={weeklyRequests.length ? countsHint(weeklyCounts) : "No weekly requests yet"}
+              hint={weeklyRequests.length ? countsHint(weeklyCounts) : "No requests yet"}
             />
             <SummaryCard
-              label="Weekly Request Status"
+              label="Automatic Request Status"
               value={weeklyStatus}
-              hint="This week"
+              hint={
+                currentWeek && isOpenForTeamLeader(weeklyStatus as RequestStatus)
+                  ? `Due ${formatDate(currentWeek.deadline)} · ${deadlineLabel(currentWeek.deadline, today)}`
+                  : "Latest request"
+              }
               tone={statusTone(weeklyStatus)}
             />
             <SummaryCard
@@ -173,7 +187,7 @@ export default function TeamLeaderRequestsPage() {
             />
           </div>
 
-          <WeeklyRequestsPanel requests={weeklyRequests} />
+          <WeeklyRequestsPanel requests={weeklyRequests} today={today} />
 
           {/* Monthly Requests */}
           <div className="mb-4">

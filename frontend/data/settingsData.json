@@ -1,0 +1,497 @@
+{
+  "organisationName": "Changepond Technologies",
+  "requests": {
+    "enabled": true,
+    "frequency": "Weekly",
+    "sendDays": [
+      "Monday"
+    ],
+    "monthDay": 1,
+    "deadlineDays": 6,
+    "dueReminder": true
+  },
+  "workTypes": [
+    {
+      "id": 1,
+      "name": "Project",
+      "category": "Billing",
+      "isActive": true,
+      "system": true
+    },
+    {
+      "id": 2,
+      "name": "Support",
+      "category": "Both",
+      "isActive": true,
+      "system": true
+    },
+    {
+      "id": 3,
+      "name": "POC",
+      "category": "Both",
+      "isActive": true,
+      "system": true
+    },
+    {
+      "id": 4,
+      "name": "Pre-Sales",
+      "category": "Billing",
+      "isActive": true,
+      "system": true
+    },
+    {
+      "id": 5,
+      "name": "R&D",
+      "category": "Non-Billing",
+      "isActive": true,
+      "system": true
+    },
+    {
+      "id": 6,
+      "name": "Learning",
+      "category": "Non-Billing",
+      "isActive": true,
+      "system": false
+    },
+    {
+      "id": 7,
+      "name": "Bench",
+      "category": "Non-Billing",
+      "isActive": true,
+      "system": true
+    }
+  ],
+  "resourceTypes": [
+    {
+      "id": 1,
+      "name": "Billable",
+      "isActive": true,
+      "system": true
+    },
+    {
+      "id": 2,
+      "name": "Non-Billable",
+      "isActive": true,
+      "system": true
+    }
+  ],
+  "billingStatuses": [
+    {
+      "id": 1,
+      "name": "Billable",
+      "isActive": true,
+      "system": true
+    },
+    {
+      "id": 2,
+      "name": "Non-Billable",
+      "isActive": true,
+      "system": true
+    }
+  ],
+  "designations": [
+    {
+      "id": 1,
+      "name": "Associate Technical Architect",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "name": "Technical Architect",
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "name": "Technical Analyst",
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "name": "Senior Software Engineer",
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "name": "Software Engineer",
+      "isActive": true
+    },
+    {
+      "id": 6,
+      "name": "Program Analyst",
+      "isActive": true
+    },
+    {
+      "id": 7,
+      "name": "Program Analyst Trainee",
+      "isActive": true
+    },
+    {
+      "id": 8,
+      "name": "Technical Lead",
+      "isActive": true
+    },
+    {
+      "id": 9,
+      "name": "Team Leader",
+      "isActive": true
+    },
+    {
+      "id": 10,
+      "name": "Senior Developer",
+      "isActive": true
+    },
+    {
+      "id": 11,
+      "name": "Developer",
+      "isActive": true
+    },
+    {
+      "id": 12,
+      "name": "Junior Developer",
+      "isActive": true
+    },
+    {
+      "id": 13,
+      "name": "Trainee",
+      "isActive": true
+    },
+    {
+      "id": 14,
+      "name": "Associate Software Engineer",
+      "isActive": true
+    },
+    {
+      "id": 15,
+      "name": "Business Analyst",
+      "isActive": true
+    },
+    {
+      "id": 16,
+      "name": "Junior Software Developer",
+      "isActive": true
+    },
+    {
+      "id": 17,
+      "name": "Junior Software Engineer",
+      "isActive": true
+    },
+    {
+      "id": 18,
+      "name": "Junior Support Engineer",
+      "isActive": true
+    },
+    {
+      "id": 19,
+      "name": "Senior Software Developer",
+      "isActive": true
+    },
+    {
+      "id": 20,
+      "name": "Senior Support Engineer",
+      "isActive": true
+    },
+    {
+      "id": 21,
+      "name": "Software Developer",
+      "isActive": true
+    },
+    {
+      "id": 22,
+      "name": "Software Trainee",
+      "isActive": true
+    },
+    {
+      "id": 23,
+      "name": "Support Engineer",
+      "isActive": true
+    }
+  ],
+  "skills": [
+    {
+      "id": 1,
+      "name": "GenAI",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "name": "Claude",
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "name": "Python",
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "name": ".NET",
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "name": "React",
+      "isActive": true
+    },
+    {
+      "id": 6,
+      "name": "Next.js",
+      "isActive": true
+    },
+    {
+      "id": 7,
+      "name": "RPA",
+      "isActive": true
+    },
+    {
+      "id": 8,
+      "name": "Power Platform",
+      "isActive": true
+    },
+    {
+      "id": 9,
+      "name": "Azure",
+      "isActive": true
+    },
+    {
+      "id": 10,
+      "name": "Power Apps",
+      "isActive": true
+    },
+    {
+      "id": 11,
+      "name": "Power Automate",
+      "isActive": true
+    },
+    {
+      "id": 12,
+      "name": "UiPath",
+      "isActive": true
+    },
+    {
+      "id": 13,
+      "name": "Logic Apps",
+      "isActive": true
+    },
+    {
+      "id": 14,
+      "name": "Azure Monitor",
+      "isActive": true
+    },
+    {
+      "id": 15,
+      "name": "C#",
+      "isActive": true
+    },
+    {
+      "id": 16,
+      "name": "CSS",
+      "isActive": true
+    },
+    {
+      "id": 17,
+      "name": "Dynamics 365",
+      "isActive": true
+    },
+    {
+      "id": 18,
+      "name": "Excel",
+      "isActive": true
+    },
+    {
+      "id": 19,
+      "name": "Git",
+      "isActive": true
+    },
+    {
+      "id": 20,
+      "name": "HTML",
+      "isActive": true
+    },
+    {
+      "id": 21,
+      "name": "ITIL",
+      "isActive": true
+    },
+    {
+      "id": 22,
+      "name": "Incident Management",
+      "isActive": true
+    },
+    {
+      "id": 23,
+      "name": "JIRA",
+      "isActive": true
+    },
+    {
+      "id": 24,
+      "name": "JavaScript",
+      "isActive": true
+    },
+    {
+      "id": 25,
+      "name": "Node.js",
+      "isActive": true
+    },
+    {
+      "id": 26,
+      "name": "Process Mapping",
+      "isActive": true
+    },
+    {
+      "id": 27,
+      "name": "REST APIs",
+      "isActive": true
+    },
+    {
+      "id": 28,
+      "name": "React Native",
+      "isActive": true
+    },
+    {
+      "id": 29,
+      "name": "Requirements",
+      "isActive": true
+    },
+    {
+      "id": 30,
+      "name": "SQL",
+      "isActive": true
+    },
+    {
+      "id": 31,
+      "name": "ServiceNow",
+      "isActive": true
+    },
+    {
+      "id": 32,
+      "name": "Tailwind CSS",
+      "isActive": true
+    },
+    {
+      "id": 33,
+      "name": "TypeScript",
+      "isActive": true
+    }
+  ],
+  "skillLevels": [
+    {
+      "id": 1,
+      "name": "Yes",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "name": "No",
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "name": "Ready to learn",
+      "isActive": true
+    }
+  ],
+  "billableChecklist": [
+    {
+      "id": 1,
+      "key": "projectDetails",
+      "name": "Project / Client details updated",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "key": "responsibilities",
+      "name": "Assigned responsibilities updated",
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "key": "timesheet",
+      "name": "Timesheet updated",
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "key": "billableHours",
+      "name": "Billable hours confirmed",
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "key": "workProgress",
+      "name": "Work progress / deliverables updated",
+      "isActive": true
+    },
+    {
+      "id": 6,
+      "key": "clientApproval",
+      "name": "Client / project approval status confirmed",
+      "isActive": true
+    }
+  ],
+  "nonBillableChecklist": [
+    {
+      "id": 1,
+      "key": "activityType",
+      "name": "Activity type updated",
+      "isActive": true
+    },
+    {
+      "id": 2,
+      "key": "learningDetails",
+      "name": "Learning / training details updated",
+      "isActive": true
+    },
+    {
+      "id": 3,
+      "key": "skillsUpdated",
+      "name": "Skills acquired or improved updated",
+      "isActive": true
+    },
+    {
+      "id": 4,
+      "key": "rndProgress",
+      "name": "R&D progress updated (if applicable)",
+      "isActive": true
+    },
+    {
+      "id": 5,
+      "key": "trainingStatus",
+      "name": "Training completion status updated",
+      "isActive": true
+    },
+    {
+      "id": 6,
+      "key": "benchAvailability",
+      "name": "Bench availability updated (if applicable)",
+      "isActive": true
+    },
+    {
+      "id": 7,
+      "key": "shadowingDetails",
+      "name": "Shadowing / knowledge-sharing details updated",
+      "isActive": true
+    }
+  ],
+  "reportSections": [
+    {
+      "id": "roster",
+      "name": "Utilization Summary — Full Roster",
+      "isActive": true
+    },
+    {
+      "id": "training",
+      "name": "Training Pool & Available Capacity",
+      "isActive": true
+    },
+    {
+      "id": "client",
+      "name": "Client Projects – Wise Allocation",
+      "isActive": true
+    },
+    {
+      "id": "presales",
+      "name": "Pre-Sales / Business Development Activity",
+      "isActive": true
+    }
+  ]
+}

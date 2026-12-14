@@ -6,7 +6,9 @@ import {
   PROJECTS_WORK_STORAGE_KEY,
   mergeSavedProjectsWork,
   projectsWorkService,
+  resourceDirectoryService,
 } from "../../../lib/api/services";
+import { benchTime } from "../../../lib/bench";
 import { USE_MOCK_DATA } from "../../../lib/api/client";
 import type { TeamLeader, WorkType as ApiWorkType } from "../../../lib/api/types";
 import { findParentId, getSeniorityRank } from "../../../lib/hierarchy";
@@ -119,6 +121,10 @@ function mergeMockEmployeeFields(
 
 export default function ProjectsWork() {
   const [data, setData] = useState<ProjectData>(emptyData);
+  // Resource Directory: needed to show employees with no work on the Bench.
+  const [directory, setDirectory] = useState<
+    { id: number; name: string; designation: string }[]
+  >([]);
 
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -186,6 +192,13 @@ export default function ProjectsWork() {
         setData(next);
         setHasLoaded(true);
       }
+
+      try {
+        const people = await resourceDirectoryService.getEmployees();
+        if (!cancelled) setDirectory(people);
+      } catch (error) {
+        console.error("Unable to load employees for the bench:", error);
+      }
     }
 
     load();
@@ -214,6 +227,10 @@ export default function ProjectsWork() {
   }
 
   const availableTypes = typesFor(data.workTypes, activeCategory);
+
+  // Free hours and unassigned employees count as bench time.
+  const bench = benchTime(data.employees, data.workItems, directory);
+  const extraBenchCount = bench.partly.length + bench.notAssigned.length;
 
   const categoryItems = data.workItems.filter(
     (item) => item.billingCategory === activeCategory
@@ -462,6 +479,30 @@ export default function ProjectsWork() {
     return true;
   }
 
+  // Takes the employee off the selected work item. Anyone who reported to them
+  // on this item moves up to the next senior person (automatic placement).
+  function handleRemoveEmployee(employeeId: number) {
+    if (!selectedItem) return;
+    const workItemId = selectedItem.id;
+
+    setData((previous) => ({
+      ...previous,
+      employees: previous.employees
+        .filter(
+          (employee) => !(employee.id === employeeId && employee.workItemId === workItemId)
+        )
+        .map((employee) =>
+          employee.workItemId === workItemId && employee.reportsToEmployeeId === employeeId
+            ? { ...employee, reportsToEmployeeId: null }
+            : employee
+        ),
+    }));
+
+    projectsWorkService
+      .removeAllocation(employeeId, workItemId)
+      .catch((error) => handleSaveError("remove the employee", error));
+  }
+
   if (selectedItem) {
     const currentItem =
       data.workItems.find((item) => item.id === selectedItem.id) ??
@@ -472,10 +513,12 @@ export default function ProjectsWork() {
         selectedItem={currentItem}
         employees={data.employees}
         workItems={data.workItems}
+        bench={currentItem.type === "Bench" ? bench : undefined}
         onBack={handleBackToAll}
         onUpdateEmployee={handleUpdateEmployee}
         onUpdateBillingStatus={handleUpdateBillingStatus}
         onAddExisting={handleAddExisting}
+        onRemoveEmployee={handleRemoveEmployee}
       />
     );
   }
@@ -639,6 +682,12 @@ export default function ProjectsWork() {
                   <p className="text-xs text-gray-500 mt-1">
                     {employeeCount} Employees
                   </p>
+
+                  {item.type === "Bench" && extraBenchCount > 0 && (
+                    <p className="text-xs text-orange-600 mt-1">
+                      + {extraBenchCount} with free hours
+                    </p>
+                  )}
                 </button>
               );
             })}

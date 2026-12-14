@@ -238,5 +238,41 @@
     "resourceType": "Billable",
     "skill": "Requirements, Excel",
     "utilization": 50
+  },
+  {
+    "id": 21,
+    "employeeId": "EMP021",
+    "name": "Rahul V",
+    "email": "rahul@changepond.com",
+    "designation": "Software Engineer",
+    "department": "Development",
+    "currentWork": "Available Resources",
+    "resourceType": "Non-Billable",
+    "skill": "Java, Spring Boot",
+    "utilization": 100
+  },
+  {
+    "id": 22,
+    "employeeId": "EMP022",
+    "name": "Sowmya R",
+    "email": "sowmya@changepond.com",
+    "designation": "QA Engineer",
+    "department": "Quality Assurance",
+    "currentWork": "Available Resources",
+    "resourceType": "Non-Billable",
+    "skill": "Selenium, Manual Testing",
+    "utilization": 100
+  },
+  {
+    "id": 23,
+    "employeeId": "EMP023",
+    "name": "Vignesh M",
+    "email": "vignesh@changepond.com",
+    "designation": "Junior Software Developer",
+    "department": "Development",
+    "currentWork": "Available Resources",
+    "resourceType": "Non-Billable",
+    "skill": "React, JavaScript",
+    "utilization": 100
   }
 ]

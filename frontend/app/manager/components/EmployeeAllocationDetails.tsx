@@ -27,6 +27,8 @@ type EmployeeAllocationDetailsProps = {
   workItem: WorkItem;
   onBack: () => void;
   onSave: (dailyHours: number) => void;
+  /** Most hours allowed here: 8 minus the employee's hours on other work. */
+  maxHours?: number;
 };
 
 export default function EmployeeAllocationDetails({
@@ -34,6 +36,7 @@ export default function EmployeeAllocationDetails({
   workItem,
   onBack,
   onSave,
+  maxHours = 8,
 }: EmployeeAllocationDetailsProps) {
   const initialHours =
     employee.dailyHours ??
@@ -46,8 +49,8 @@ export default function EmployeeAllocationDetails({
   const allocationPercentage = (dailyHours / 8) * 100;
 
   function handleSave() {
-    if (dailyHours <= 0 || dailyHours > 8) {
-      alert("Please enter daily hours between 0.1 and 8.");
+    if (dailyHours <= 0 || dailyHours > maxHours) {
+      alert(rangeMessage);
       return;
     }
 
@@ -57,7 +60,14 @@ export default function EmployeeAllocationDetails({
   const percent = Number.isFinite(allocationPercentage)
     ? Math.min(Math.max(allocationPercentage, 0), 100)
     : 0;
-  const isInvalid = dailyHours <= 0 || dailyHours > 8;
+  const isInvalid = !Number.isFinite(dailyHours) || dailyHours <= 0 || dailyHours > maxHours;
+  // An employee can't work more than 8 hours a day across all their work.
+  const rangeMessage =
+    maxHours < 8
+      ? `Enter hours between 0.1 and ${maxHours} (${
+          Math.round((8 - maxHours) * 100) / 100
+        } hours are already allocated to other work).`
+      : "Enter hours between 0.1 and 8.";
 
   const details = [
     { label: "Project / Work Item", value: workItem.name },
@@ -123,7 +133,7 @@ export default function EmployeeAllocationDetails({
                   id="dailyHours"
                   type="number"
                   min="0.1"
-                  max="8"
+                  max={maxHours}
                   step="0.5"
                   value={dailyHours}
                   onChange={(e) => setDailyHours(Number(e.target.value))}
@@ -151,7 +161,7 @@ export default function EmployeeAllocationDetails({
 
             <p className={`text-xs mt-3 ${isInvalid ? "text-red-600" : "text-gray-400"}`}>
               {isInvalid
-                ? "Enter hours between 0.1 and 8."
+                ? rangeMessage
                 : `Allocation = (${dailyHours || 0} ÷ 8) × 100, calculated automatically.`}
             </p>
           </div>

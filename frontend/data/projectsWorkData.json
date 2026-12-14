@@ -158,7 +158,7 @@
       "billingCategory": "Non-Billing",
       "teamLeaderName": "Manager",
       "description": "Employees currently on bench",
-      "peopleCount": 0
+      "peopleCount": 3
     },
     {
       "id": 12,
@@ -390,6 +390,39 @@
       "allocation": 50,
       "dailyHours": 4.0,
       "billingStatus": "Billable"
+    },
+    {
+      "id": 21,
+      "name": "Rahul V",
+      "teamLeader": "Manager",
+      "workItemId": 11,
+      "designation": "Software Engineer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 22,
+      "name": "Sowmya R",
+      "teamLeader": "Manager",
+      "workItemId": 11,
+      "designation": "QA Engineer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Non-Billable"
+    },
+    {
+      "id": 23,
+      "name": "Vignesh M",
+      "teamLeader": "Manager",
+      "workItemId": 11,
+      "designation": "Junior Software Developer",
+      "reportsToEmployeeId": null,
+      "allocation": 100,
+      "dailyHours": 8.0,
+      "billingStatus": "Non-Billable"
     }
   ]
 }

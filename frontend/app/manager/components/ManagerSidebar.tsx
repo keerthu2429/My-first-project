@@ -23,7 +23,7 @@ const menuItems = [
   {
     name: "Utilization Gaps",
     icon: "▥",
-    href: null,
+    href: "/manager/utilization-gaps",
   },
   {
     name: "Requests",
@@ -33,7 +33,7 @@ const menuItems = [
   {
     name: "Reports",
     icon: "▤",
-    href: null,
+    href: "/manager/reports",
   },
   {
     name: "Audit Trail",
@@ -43,7 +43,7 @@ const menuItems = [
   {
     name: "Settings",
     icon: "⚙",
-    href: null,
+    href: "/manager/settings",
   },
   {
     name: "Notifications",

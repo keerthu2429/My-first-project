@@ -4,11 +4,13 @@
 import { SidebarToggle } from "../../components/AppSidebar";
 import { useRequireRole } from "../../../lib/auth";
 import { useWeeklyScheduler } from "../../../lib/useWeeklyScheduler";
+import { useSettings } from "../../../lib/useSettings";
 
 import NotificationBell from "../../components/NotificationBell";
 
 export default function TeamLeaderHeader() {
   const user = useRequireRole("Team Leader");
+  const { organisationName } = useSettings();
   useWeeklyScheduler();
 
   const userName = user?.name || "Team Leader";
@@ -30,7 +32,7 @@ export default function TeamLeaderHeader() {
           Team Allocation & Utilization Report
         </h1>
         <p className="hidden sm:block truncate text-sm text-gray-500 mt-1">
-          Team Resource Allocation
+          {organisationName} · Team Resource Allocation
         </p>
       </div>
         </div>

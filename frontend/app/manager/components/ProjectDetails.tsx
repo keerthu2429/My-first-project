@@ -5,7 +5,10 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import EmployeeAllocationDetails from "./EmployeeAllocationDetails";
 import AddEmployeeModal from "./AddEmployeeModal";
+import RemoveEmployeeModal from "./RemoveEmployeeModal";
 import { buildHierarchy } from "../../../lib/hierarchy";
+import type { BenchPerson } from "../../../lib/bench";
+import Link from "next/link";
 
 type BillingStatus = "Billable" | "Non-Billable";
 
@@ -35,6 +38,8 @@ type ProjectDetailsProps = {
   selectedItem: WorkItem;
   employees: Employee[];
   workItems?: WorkItem[];
+  /** Bench work item only: people with free hours or no work at all. */
+  bench?: { partly: BenchPerson[]; notAssigned: BenchPerson[] };
   onBack: () => void;
 
   onUpdateEmployee: (
@@ -57,21 +62,28 @@ type ProjectDetailsProps = {
     /** Needed for employees not yet on any work item (e.g. newly added). */
     employeeName: string
   ) => boolean;
+
+  onRemoveEmployee: (employeeId: number) => void;
 };
 
 export default function ProjectDetails({
   selectedItem,
   employees,
   workItems = [],
+  bench,
   onBack,
   onUpdateEmployee,
   onUpdateBillingStatus,
   onAddExisting,
+  onRemoveEmployee,
 }: ProjectDetailsProps) {
   const [selectedEmployee, setSelectedEmployee] =
     useState<Employee | null>(null);
 
   const [showAddEmployee, setShowAddEmployee] = useState(false);
+  // undefined = closed, null = open with the picker, id = confirm this employee.
+  const [removeTarget, setRemoveTarget] = useState<number | null | undefined>(undefined);
+  const [notice, setNotice] = useState("");
 
   const projectEmployees = employees.filter(
     (employee) => employee.workItemId === selectedItem.id
@@ -138,13 +150,23 @@ export default function ProjectDetails({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setSelectedEmployee(employee)}
-            className="text-[11px] font-semibold text-[#68438A] hover:underline whitespace-nowrap"
-          >
-            View Details
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setRemoveTarget(employee.id)}
+              className="text-[11px] font-semibold text-red-600 hover:underline whitespace-nowrap"
+              aria-label={`Remove ${employee.name}`}
+            >
+              Remove
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedEmployee(employee)}
+              className="text-[11px] font-semibold text-[#68438A] hover:underline whitespace-nowrap"
+            >
+              View Details
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -189,6 +211,25 @@ export default function ProjectDetails({
         workItem={selectedItem}
         onBack={() => setSelectedEmployee(null)}
         onSave={handleSaveHours}
+        maxHours={
+          Math.round(
+            Math.max(
+              0,
+              8 -
+                employees
+                  .filter(
+                    (employee) =>
+                      employee.id === latestEmployee.id &&
+                      employee.workItemId !== selectedItem.id
+                  )
+                  .reduce(
+                    (total, employee) =>
+                      total + (employee.dailyHours ?? (employee.allocation / 100) * 8),
+                    0
+                  )
+            ) * 100
+          ) / 100
+        }
       />
     );
   }
@@ -205,14 +246,34 @@ export default function ProjectDetails({
           ← Back to All Projects
         </button>
 
-        <button
-          type="button"
-          onClick={() => setShowAddEmployee(true)}
-          className="bg-[#68438A] hover:bg-[#55346F] text-white px-3.5 py-2 rounded-lg text-sm font-semibold"
-        >
-          + Add Employee
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setNotice("");
+              setRemoveTarget(null);
+            }}
+            disabled={projectEmployees.length === 0}
+            className="border border-red-200 bg-white hover:bg-red-50 text-red-600 px-3.5 py-2 rounded-lg text-sm font-semibold disabled:opacity-50 disabled:hover:bg-white"
+          >
+            − Remove Employee
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setNotice("");
+              setShowAddEmployee(true);
+            }}
+            className="bg-[#68438A] hover:bg-[#55346F] text-white px-3.5 py-2 rounded-lg text-sm font-semibold"
+          >
+            + Add Employee
+          </button>
+        </div>
       </div>
+
+      {notice && (
+        <p className="rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">✓ {notice}</p>
+      )}
 
       {/* Hierarchy */}
       <div className="bg-white rounded-xl border border-[#E8E1ED] shadow-sm p-5 overflow-x-auto">
@@ -232,6 +293,38 @@ export default function ProjectDetails({
           )}
         </div>
       </div>
+
+      {bench && (
+        <>
+          <BenchSection
+            title="Not Assigned to Any Work"
+            hint="No work items at all: the whole day is free."
+            people={bench.notAssigned}
+            empty="Everyone has at least one work item."
+          />
+          <BenchSection
+            title="Partly on Bench"
+            hint="Their work adds up to less than 8 hours a day. The free hours count as bench time."
+            people={bench.partly}
+            empty="No one has free hours."
+          />
+        </>
+      )}
+
+      {removeTarget !== undefined && (
+        <RemoveEmployeeModal
+          employees={employees}
+          selectedItem={selectedItem}
+          initialEmployeeId={removeTarget}
+          onClose={() => setRemoveTarget(undefined)}
+          onRemove={(employeeId) => {
+            const name =
+              projectEmployees.find((employee) => employee.id === employeeId)?.name ?? "Employee";
+            onRemoveEmployee(employeeId);
+            setNotice(`${name} was removed from ${selectedItem.name}.`);
+          }}
+        />
+      )}
 
       {showAddEmployee && (
         <AddEmployeeModal
@@ -265,5 +358,75 @@ export default function ProjectDetails({
         />
       )}
     </div>
+  );
+}
+
+/** Read-only bench list: follows the allocations, so assigning work removes people. */
+function BenchSection({
+  title,
+  hint,
+  people,
+  empty,
+}: {
+  title: string;
+  hint: string;
+  people: BenchPerson[];
+  empty: string;
+}) {
+  return (
+    <section className="bg-white rounded-xl border border-[#E8E1ED] shadow-sm p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-bold text-[#38234F]">
+            {title}{" "}
+            <span className="ml-1 rounded-full bg-orange-100 px-2.5 py-0.5 text-xs font-semibold text-orange-700">
+              {people.length}
+            </span>
+          </h3>
+          <p className="text-xs text-gray-500 mt-1">{hint}</p>
+        </div>
+        {people.length > 0 && (
+          <Link
+            href="/manager/utilization-gaps"
+            className="text-sm font-semibold text-[#68438A] hover:underline"
+          >
+            Assign work in Utilization Gaps →
+          </Link>
+        )}
+      </div>
+
+      {people.length === 0 ? (
+        <p className="mt-3 text-sm text-gray-500">{empty}</p>
+      ) : (
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+          {people.map((person) => (
+            <div key={person.id} className="rounded-xl border border-[#E5DCEC] p-4">
+              <p className="font-semibold text-sm text-[#38234F] truncate" title={person.name}>
+                {person.name}
+              </p>
+              <p className="text-[11px] text-gray-500 truncate" title={person.designation}>
+                EMP{String(person.id).padStart(3, "0")} · {person.designation || "—"}
+              </p>
+              <div className="mt-2 flex items-center gap-2" title={`${person.benchHours} hours on bench`}>
+                <div className="h-1.5 flex-1 rounded-full bg-[#EEE6F4] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-orange-400"
+                    style={{ width: `${Math.min(100, (person.benchHours / 8) * 100)}%` }}
+                  />
+                </div>
+                <span className="text-[11px] font-semibold text-orange-700">
+                  {person.benchHours.toFixed(1)}h bench
+                </span>
+              </div>
+              <p className="mt-2 text-[11px] text-gray-500 truncate">
+                {person.work.length > 0
+                  ? `Works on: ${person.work.map((item) => `${item.name} (${item.hours}h)`).join(", ")}`
+                  : "No work assigned"}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

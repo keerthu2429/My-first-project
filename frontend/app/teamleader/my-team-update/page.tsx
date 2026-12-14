@@ -11,6 +11,9 @@ import {
   type WeeklyRequest,
 } from "../../../lib/api/services";
 import { formatTimestamp, formatWeekRange, weeklyStatus } from "../../components/WeeklyRequestParts";
+import { deadlineLabel } from "../../../lib/weeklyRequests";
+import { useSettings } from "../../../lib/useSettings";
+import { optionsWith } from "../../../lib/settings";
 import type { TeamLeaderRequest, TeamUpdateProject } from "../../../lib/api/types";
 import { formatDate } from "../../../lib/format";
 import {
@@ -38,6 +41,8 @@ type Employee = {
   remarks: string;
   status: string;
   checklist: Record<string, boolean>;
+  /** Most hours allowed on this project (8 minus the employee's other work). */
+  availableHours?: number;
 };
 
 type Project = {
@@ -49,61 +54,11 @@ type Project = {
   employees: Employee[];
 };
 
-// JSON contains different checklist keys for Billable and Non-Billable employees.
-
-const designationOptions = [
-  "Associate Technical Architect",
-  "Technical Architect",
-  "Technical Analyst",
-  "Senior Software Engineer",
-  "Software Engineer",
-  "Program Analyst",
-  "Program Analyst Trainee",
-  "Technical Lead",
-  "Team Leader",
-  "Senior Developer",
-  "Developer",
-  "Junior Developer",
-  "Trainee",
-];
-
-const skillOptions = [
-  "GenAI",
-  "Claude",
-  "Python",
-  ".NET",
-  "React",
-  "Next.js",
-  "RPA",
-  "Power Platform",
-  "Azure",
-  "Power Apps",
-  "Power Automate",
-  "UiPath",
-  "Logic Apps",
-];
-
-const billableChecklist = [
-  { key: "projectDetails", label: "Project / Client details updated" },
-  { key: "responsibilities", label: "Assigned responsibilities updated" },
-  { key: "timesheet", label: "Timesheet updated" },
-  { key: "billableHours", label: "Billable hours confirmed" },
-  { key: "workProgress", label: "Work progress / deliverables updated" },
-  { key: "clientApproval", label: "Client / project approval status confirmed" },
-];
-
-const nonBillableChecklist = [
-  { key: "activityType", label: "Activity type updated" },
-  { key: "learningDetails", label: "Learning / training details updated" },
-  { key: "skillsUpdated", label: "Skills acquired or improved updated" },
-  { key: "rndProgress", label: "R&D progress updated (if applicable)" },
-  { key: "trainingStatus", label: "Training completion status updated" },
-  { key: "benchAvailability", label: "Bench availability updated (if applicable)" },
-  { key: "shadowingDetails", label: "Shadowing / knowledge-sharing details updated" },
-];
-
+// Designations, skills, skill levels, billing statuses and the Billable /
+// Non-Billable checklists are managed by the Reporting Manager in Settings.
 
 export default function MyTeamUpdatePage() {
+  const settings = useSettings();
   const router = useRouter();
   // Set when opened from a Manager request (?requestId=).
   const [activeRequest, setActiveRequest] = useState<TeamLeaderRequest | null>(null);
@@ -123,8 +78,8 @@ export default function MyTeamUpdatePage() {
 
   const [message, setMessage] = useState("");
 
-  // Load only the projects assigned to the logged-in Team Leader
-  // (from the data service), then apply edits saved in this browser.
+  // Load only the projects assigned to the logged-in Team Leader. Hours and
+  // Billable status come from Projects & Work, so they match every other screen.
   useEffect(() => {
     let cancelled = false;
 
@@ -147,19 +102,6 @@ export default function MyTeamUpdatePage() {
           nextProjects = (await myTeamService.getProjects(email)) as unknown as Project[];
         } catch (error) {
           console.error("Unable to load team projects:", error);
-        }
-
-        try {
-          const savedData = localStorage.getItem(`myTeamUpdate_v3_${email}`);
-          if (savedData) {
-            const savedProjects = (JSON.parse(savedData) as Project[]).filter(
-              (project) =>
-                project.teamLeaderEmail.trim().toLowerCase() === email
-            );
-            if (savedProjects.length > 0) nextProjects = savedProjects;
-          }
-        } catch {
-          // Ignore unreadable saved data and keep the service data.
         }
       }
 
@@ -205,14 +147,16 @@ export default function MyTeamUpdatePage() {
     };
   }, []);
 
-  // Save changes to browser storage whenever project data changes.
+  // Save changes (shortly after typing stops). Hours and Billable status are
+  // written to Projects & Work as well, so all screens stay in step.
   useEffect(() => {
-    if (!loading && userEmail) {
-      localStorage.setItem(
-        `myTeamUpdate_v3_${userEmail}`,
-        JSON.stringify(projects)
-      );
-    }
+    if (loading || !userEmail) return;
+    const timer = setTimeout(() => {
+      myTeamService
+        .saveAll(userEmail, projects as unknown as TeamUpdateProject[])
+        .catch((error) => console.error("Unable to save team update:", error));
+    }, 400);
+    return () => clearTimeout(timer);
   }, [projects, userEmail, loading]);
 
   const updateProjectRemarks = (projectId: number, remarks: string) => {
@@ -255,18 +199,15 @@ export default function MyTeamUpdatePage() {
     });
   };
 
-  // For Billable employees, utilization is calculated from the standard 8-hour day.
+  // Utilization is always calculated from the standard 8-hour day
+  // (same rule as Projects & Work), for Billable and Non-Billable alike.
   const updateDailyHours = (value: number) => {
     if (!draftEmployee) return;
-
-    const calculatedUtilization = Math.round((value / 8) * 100);
 
     setDraftEmployee({
       ...draftEmployee,
       dailyHours: value,
-      ...(draftEmployee.resourceType === "Billable"
-        ? { utilization: calculatedUtilization }
-        : {}),
+      utilization: Math.round((value / 8) * 100),
     });
   };
 
@@ -276,9 +217,6 @@ export default function MyTeamUpdatePage() {
     setDraftEmployee({
       ...draftEmployee,
       resourceType: value,
-      ...(value === "Billable"
-        ? { utilization: Math.round((draftEmployee.dailyHours / 8) * 100) }
-        : {}),
     });
   };
 
@@ -306,21 +244,20 @@ export default function MyTeamUpdatePage() {
   const saveEmployee = () => {
     if (!draftEmployee || selectedProject === null) return;
 
-    if (
-      !Number.isFinite(draftEmployee.utilization) ||
-      draftEmployee.utilization < 0 ||
-      draftEmployee.utilization > 200
-    ) {
-      setMessage("Utilization must be between 0 and 200.");
-      return;
-    }
-
+    // An employee can't work more than 8 hours a day across all their work.
+    const maxHours = draftEmployee.availableHours ?? 8;
     if (
       !Number.isFinite(draftEmployee.dailyHours) ||
-      draftEmployee.dailyHours < 0 ||
-      draftEmployee.dailyHours > 8
+      draftEmployee.dailyHours <= 0 ||
+      draftEmployee.dailyHours > maxHours
     ) {
-      setMessage("Daily working hours must be between 0 and 8.");
+      setMessage(
+        maxHours < 8
+          ? `Daily working hours must be between 0.1 and ${maxHours} (the employee works ${
+              Math.round((8 - maxHours) * 100) / 100
+            } hours on other work).`
+          : "Daily working hours must be between 0.1 and 8."
+      );
       return;
     }
 
@@ -333,13 +270,9 @@ export default function MyTeamUpdatePage() {
       return;
     }
 
-    // Always save the calculated value for Billable employees.
     const employeeToSave: Employee = {
       ...draftEmployee,
-      utilization:
-        draftEmployee.resourceType === "Billable"
-          ? Math.round((draftEmployee.dailyHours / 8) * 100)
-          : draftEmployee.utilization,
+      utilization: Math.round((draftEmployee.dailyHours / 8) * 100),
     };
 
     setProjects((previous) =>
@@ -396,11 +329,11 @@ export default function MyTeamUpdatePage() {
       }
     : weeklyRequest
       ? {
-          label: "Weekly request",
-          title: `Week ${formatWeekRange(weeklyRequest)}`,
-          subtitle: `Received ${formatTimestamp(weeklyRequest.sentAt)} · Submit by end of ${
+          label: "Automatic request",
+          title: `Request ${formatWeekRange(weeklyRequest)}`,
+          subtitle: `Received ${formatTimestamp(weeklyRequest.sentAt)} · Deadline: end of ${
             formatWeekRange(weeklyRequest).split(" – ")[1]
-          }`,
+          } (${deadlineLabel(weeklyRequest.deadline)})`,
           message: "",
           status: weeklyStatus(weeklyRequest),
           comment: weeklyRequest.managerComment,
@@ -901,7 +834,7 @@ export default function MyTeamUpdatePage() {
                     }
                     className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-purple-600"
                   >
-                    {designationOptions.map((designation) => (
+                    {optionsWith(settings.designations, draftEmployee.designation).map((designation) => (
                       <option key={designation} value={designation}>
                         {designation}
                       </option>
@@ -915,24 +848,13 @@ export default function MyTeamUpdatePage() {
                   </label>
                   <input
                     type="number"
-                    min="0"
-                    max="200"
                     value={draftEmployee.utilization}
-                    readOnly={draftEmployee.resourceType === "Billable"}
-                    onChange={(event) =>
-                      updateDraft("utilization", Number(event.target.value))
-                    }
-                    className={`w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-purple-600 ${
-                      draftEmployee.resourceType === "Billable"
-                        ? "cursor-not-allowed bg-gray-100 text-gray-600"
-                        : ""
-                    }`}
+                    readOnly
+                    className="w-full cursor-not-allowed rounded-lg border border-gray-300 bg-gray-100 p-2.5 text-sm text-gray-600 outline-none"
                   />
-                  {draftEmployee.resourceType === "Billable" && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      Automatically calculated: (Daily Hours ÷ 8) × 100
-                    </p>
-                  )}
+                  <p className="mt-1 text-xs text-gray-500">
+                    Automatically calculated: (Daily Hours ÷ 8) × 100
+                  </p>
                 </div>
 
                 <div>
@@ -941,8 +863,8 @@ export default function MyTeamUpdatePage() {
                   </label>
                   <input
                     type="number"
-                    min="0"
-                    max="8"
+                    min="0.5"
+                    max={draftEmployee.availableHours ?? 8}
                     step="0.5"
                     value={draftEmployee.dailyHours}
                     onChange={(event) =>
@@ -951,7 +873,9 @@ export default function MyTeamUpdatePage() {
                     className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-purple-600"
                   />
                   <p className="mt-1 text-xs text-gray-500">
-                    Standard working hours: 8 hours per day.
+                    {(draftEmployee.availableHours ?? 8) < 8
+                      ? `Up to ${draftEmployee.availableHours} hours on this project (8 hours per day in total).`
+                      : "Standard working hours: 8 hours per day."}
                   </p>
                 </div>
 
@@ -966,9 +890,11 @@ export default function MyTeamUpdatePage() {
                     }
                     className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-purple-600"
                   >
-                    <option value="Yes">Yes</option>
-                    <option value="No">No</option>
-                    <option value="Ready to learn">Ready to learn</option>
+                    {optionsWith(settings.skillLevels, draftEmployee.pythonKnowledge).map((level) => (
+                      <option key={level} value={level}>
+                        {level}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -985,8 +911,11 @@ export default function MyTeamUpdatePage() {
                     }
                     className="w-full rounded-lg border border-gray-300 p-2.5 text-sm outline-none focus:border-purple-600"
                   >
-                    <option value="Billable">Billable</option>
-                    <option value="Non-Billable">Non-Billable</option>
+                    {optionsWith(settings.resourceTypes, draftEmployee.resourceType).map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1032,7 +961,13 @@ export default function MyTeamUpdatePage() {
                 </label>
 
                 <div className="grid grid-cols-2 gap-2 rounded-lg border border-gray-200 p-3 sm:grid-cols-3">
-                  {skillOptions.map((skill) => (
+                  {[
+                    ...new Set([
+                      ...settings.skills.filter((item) => item.isActive).map((item) => item.name),
+                      // Skills already selected stay visible even if switched off in Settings.
+                      ...draftEmployee.skillSet,
+                    ]),
+                  ].map((skill) => (
                     <label
                       key={skill}
                       className="flex cursor-pointer items-center gap-2 text-sm text-gray-700"
@@ -1057,9 +992,11 @@ export default function MyTeamUpdatePage() {
 
                 <div className="space-y-3 rounded-lg border border-gray-200 p-4">
                   {(draftEmployee.resourceType === "Billable"
-                    ? billableChecklist
-                    : nonBillableChecklist
-                  ).map((item) => (
+                    ? settings.billableChecklist
+                    : settings.nonBillableChecklist
+                  )
+                    .filter((item) => item.isActive)
+                    .map((item) => (
                     <label
                       key={item.key}
                       className="flex cursor-pointer items-start gap-3 text-sm text-gray-700"
@@ -1077,7 +1014,7 @@ export default function MyTeamUpdatePage() {
                         }
                         className="mt-0.5 h-4 w-4 accent-purple-700"
                       />
-                      <span>{item.label}</span>
+                      <span>{item.name}</span>
                     </label>
                   ))}
                 </div>

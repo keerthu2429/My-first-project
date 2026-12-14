@@ -747,5 +747,113 @@
     ],
     "certifications": [],
     "education": []
+  },
+  {
+    "id": 21,
+    "personal": {
+      "dateOfBirth": "1996-02-14",
+      "gender": "Male",
+      "bloodGroup": "B+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "rahul21@gmail.com",
+      "phone": "+91 98400 21211",
+      "address": "Anna Nagar, Chennai 600040, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 98410 21212"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2023-07-10",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2023-07-10",
+      "totalExperienceYears": 3.0,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "Java",
+      "Spring Boot",
+      "SQL"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 22,
+    "personal": {
+      "dateOfBirth": "1997-09-03",
+      "gender": "Female",
+      "bloodGroup": "B+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "sowmya22@gmail.com",
+      "phone": "+91 98400 22221",
+      "address": "Anna Nagar, Chennai 600040, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 98410 22222"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2024-01-08",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2024-01-08",
+      "totalExperienceYears": 2.5,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "Selenium",
+      "Manual Testing",
+      "JIRA"
+    ],
+    "certifications": [],
+    "education": []
+  },
+  {
+    "id": 23,
+    "personal": {
+      "dateOfBirth": "2001-11-22",
+      "gender": "Male",
+      "bloodGroup": "B+",
+      "maritalStatus": "Single",
+      "nationality": "Indian",
+      "personalEmail": "vignesh23@gmail.com",
+      "phone": "+91 98400 23231",
+      "address": "Anna Nagar, Chennai 600040, Tamil Nadu",
+      "emergencyContact": {
+        "name": "Family contact",
+        "relationship": "Family",
+        "phone": "+91 98410 23232"
+      }
+    },
+    "employment": {
+      "dateOfJoining": "2025-06-16",
+      "employmentType": "Full-time",
+      "status": "Active",
+      "workLocation": "Chennai",
+      "workMode": "Hybrid",
+      "shift": "General (9:30 AM - 6:30 PM)",
+      "probationEndDate": "2025-06-16",
+      "totalExperienceYears": 1.0,
+      "noticePeriodDays": 60
+    },
+    "skills": [
+      "React",
+      "JavaScript",
+      "HTML/CSS"
+    ],
+    "certifications": [],
+    "education": []
   }
 ]
