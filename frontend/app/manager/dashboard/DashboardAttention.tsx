@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
 import Link from "next/link";
 import {
   managerRequestsService,
@@ -22,6 +22,8 @@ import {
   formatWeekRange,
   weeklyStatus,
 } from "../../components/WeeklyRequestParts";
+import { Card, CardLink, EmptyState, SectionHeader, Skeleton, TONES, type Tone } from "../../components/ui/Card";
+import { AlertIcon, ClockIcon, InboxIcon, MailIcon, PlusIcon, TrendDownIcon } from "../../components/ui/Icons";
 
 const LIST_LIMIT = 5;
 const normalize = (email: string) => email.trim().toLowerCase();
@@ -131,15 +133,17 @@ export function QuickActions() {
     <div className="flex flex-wrap gap-3">
       <Link
         href="/manager/projects-work"
-        className="rounded-lg bg-[#68438A] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#54336F]"
+        className="inline-flex items-center gap-2 rounded-lg bg-[#68438A] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#54336F]"
       >
-        + Allocate People
+        <PlusIcon className="h-4 w-4" />
+        Allocate People
       </Link>
       <Link
         href="/manager/requests?create=monthly"
-        className="rounded-lg border border-[#68438A] bg-white px-4 py-2.5 text-sm font-semibold text-[#68438A] hover:bg-[#F5F0F9]"
+        className="inline-flex items-center gap-2 rounded-lg border border-[#68438A] bg-white px-4 py-2.5 text-sm font-semibold text-[#68438A] hover:bg-[#F5F0F9]"
       >
-        ✉ Request an Update
+        <MailIcon className="h-4 w-4" />
+        Request an Update
       </Link>
     </div>
   );
@@ -150,7 +154,11 @@ export function QuickActions() {
 export default function DashboardAttention() {
   const data = useAttentionData();
   if (!data) {
-    return <p className="text-sm text-gray-500">Loading items that need attention…</p>;
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4" aria-label="Loading items that need attention">
+        {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-48 rounded-xl" />)}
+      </div>
+    );
   }
 
   const over = data.gaps.filter((row) => row.status === "Over-allocated");
@@ -163,14 +171,22 @@ export default function DashboardAttention() {
   return (
     <>
       <div>
-        <h3 className="text-lg font-bold text-[#38234F] mb-3">Needs Attention</h3>
+        <SectionHeader
+          title="Needs Attention"
+          description={
+            over.length + under.length + notReplied.length + bench.length === 0
+              ? "All clear: nothing needs your attention."
+              : "People and requests to follow up on"
+          }
+        />
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <AttentionCard
             title="Over-allocated Employees"
             hint="More than 8 hours a day"
             count={over.length}
-            tone="bg-red-100 text-red-700"
+            tone="red"
+            icon={AlertIcon}
             empty="No one is over-allocated."
             link={{ href: "/manager/utilization-gaps", label: "View in Utilization Gaps" }}
           >
@@ -187,7 +203,8 @@ export default function DashboardAttention() {
             title="Under-utilized Employees"
             hint="Less than 8 hours of work a day"
             count={under.length}
-            tone="bg-yellow-100 text-yellow-800"
+            tone="amber"
+            icon={TrendDownIcon}
             empty="No one is under-utilized."
             link={{ href: "/manager/utilization-gaps", label: "View in Utilization Gaps" }}
           >
@@ -204,7 +221,8 @@ export default function DashboardAttention() {
             title="Team Leaders Yet to Update"
             hint="Latest automatic request not submitted"
             count={notReplied.length}
-            tone="bg-orange-100 text-orange-700"
+            tone="purple"
+            icon={InboxIcon}
             empty="Every Team Leader has replied to the latest request."
             link={{ href: "/manager/requests", label: "Open Requests" }}
           >
@@ -231,7 +249,8 @@ export default function DashboardAttention() {
             title="Employees on Bench"
             hint="No work, or only Bench work"
             count={bench.length}
-            tone="bg-blue-100 text-blue-700"
+            tone="blue"
+            icon={ClockIcon}
             empty="No one is on the bench."
             link={{ href: "/manager/utilization-gaps", label: "Assign work" }}
           >
@@ -263,22 +282,26 @@ export default function DashboardAttention() {
       </div>
 
       <div>
-        <h3 className="text-lg font-bold text-[#38234F] mb-3">Latest Request Status</h3>
-        <div className="bg-white rounded-xl border border-[#E8E1ED] shadow-sm overflow-x-auto">
+        <SectionHeader
+          title="Latest Request Status"
+          description="Most recent automatic and monthly request for each Team Leader"
+          action={<CardLink href="/manager/requests">All requests</CardLink>}
+        />
+        <Card className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-sm">
-            <thead className="bg-[#F5F0F9] text-[#34243F]">
+            <thead className="bg-[#F5F0F9] text-xs uppercase tracking-wide text-[#5B4670]">
               <tr>
-                <th className="p-3 font-semibold">Team Leader</th>
-                <th className="p-3 font-semibold">Automatic Request</th>
-                <th className="p-3 font-semibold">Deadline</th>
-                <th className="p-3 font-semibold">Submitted</th>
-                <th className="p-3 font-semibold">Reminder</th>
-                <th className="p-3 font-semibold">Latest Monthly Request</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Team Leader</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Automatic Request</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Deadline</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Submitted</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Reminder</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Latest Monthly Request</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {data.leaders.map((leader) => (
-                <tr key={leader.email} className="align-top">
+                <tr key={leader.email} className="align-top hover:bg-[#FBF9FD]">
                   <td className="p-3 font-medium text-gray-800">{leader.name}</td>
                   <td className="p-3">
                     {leader.weekly && leader.weeklyStatus ? (
@@ -328,7 +351,7 @@ export default function DashboardAttention() {
               )}
             </tbody>
           </table>
-        </div>
+        </Card>
       </div>
     </>
   );
@@ -339,6 +362,7 @@ function AttentionCard({
   hint,
   count,
   tone,
+  icon: IconCmp,
   empty,
   link,
   children,
@@ -346,36 +370,40 @@ function AttentionCard({
   title: string;
   hint: string;
   count: number;
-  tone: string;
+  tone: Tone;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
   empty: string;
   link: { href: string; label: string };
   children: ReactNode;
 }) {
   return (
-    <section className="bg-white rounded-xl border border-[#E8E1ED] p-5 shadow-sm flex flex-col">
+    <Card as="section" className="flex flex-col p-5">
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <h4 className="font-bold text-[#38234F]">{title}</h4>
-          <p className="text-xs text-gray-500">{hint}</p>
+        <div className="flex items-start gap-3">
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${TONES[tone].soft}`}>
+            <IconCmp className="h-5 w-5" />
+          </span>
+          <div>
+            <h4 className="font-bold text-[#38234F]">{title}</h4>
+            <p className="text-xs text-gray-500">{hint}</p>
+          </div>
         </div>
-        <span className={`rounded-full px-3 py-1 text-sm font-bold ${tone}`}>{count}</span>
+        <span className={`rounded-full px-3 py-1 text-sm font-bold tabular-nums ${TONES[tone].soft}`}>{count}</span>
       </div>
 
       {count === 0 ? (
-        <p className="mt-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">✓ {empty}</p>
+        <EmptyState title={empty} compact />
       ) : (
         <ul className="mt-2 divide-y divide-gray-100 text-sm">{children}</ul>
       )}
 
-      <div className="mt-auto flex items-center justify-between pt-3 text-sm">
+      <div className="mt-auto flex items-center justify-between border-t border-gray-100 pt-3">
         <span className="text-xs text-gray-400">
           {count > LIST_LIMIT ? `Showing ${LIST_LIMIT} of ${count}` : ""}
         </span>
-        <Link href={link.href} className="font-semibold text-[#68438A] hover:underline">
-          {link.label} →
-        </Link>
+        <CardLink href={link.href}>{link.label}</CardLink>
       </div>
-    </section>
+    </Card>
   );
 }
 

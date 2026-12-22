@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   PROJECTS_WORK_STORAGE_KEY,
   mergeSavedProjectsWork,
@@ -13,6 +14,34 @@ import { USE_MOCK_DATA } from "../../../lib/api/client";
 import type { TeamLeader, WorkType as ApiWorkType } from "../../../lib/api/types";
 import { findParentId, getSeniorityRank } from "../../../lib/hierarchy";
 import ProjectDetails from "./ProjectDetails";
+import { Card, EmptyState, Skeleton } from "../../components/ui/Card";
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  BriefcaseIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ClipboardIcon,
+  PlusIcon,
+  SearchIcon,
+  XIcon,
+} from "../../components/ui/Icons";
+
+/** Dot and soft glow colour for each work type on the work item cards. */
+const WORK_TYPE_ACCENTS: Record<string, { dot: string; glow: string }> = {
+  Project: { dot: "bg-[#68438A]", glow: "bg-[#68438A]/15" },
+  Support: { dot: "bg-teal-500", glow: "bg-teal-400/20" },
+  POC: { dot: "bg-sky-500", glow: "bg-sky-400/20" },
+  "Pre-Sales": { dot: "bg-amber-500", glow: "bg-amber-400/20" },
+  "R&D": { dot: "bg-indigo-500", glow: "bg-indigo-400/20" },
+  Learning: { dot: "bg-emerald-500", glow: "bg-emerald-400/20" },
+  Bench: { dot: "bg-blue-500", glow: "bg-blue-400/20" },
+};
+
+const hoursOf = (employee: { dailyHours?: number; allocation: number }) =>
+  employee.dailyHours ?? (employee.allocation / 100) * 8;
+
+
 
 type BillingCategory = "Billing" | "Non-Billing";
 type BillingStatus = "Billable" | "Non-Billable";
@@ -133,13 +162,19 @@ export default function ProjectsWork() {
   const [activeCategory, setActiveCategory] =
     useState<BillingCategory>("Billing");
   const [activeFilter, setActiveFilter] = useState("All");
+  const [itemSearch, setItemSearch] = useState("");
   const [selectedItem, setSelectedItem] = useState<WorkItem | null>(null);
 
   const [showNewItem, setShowNewItem] = useState(false);
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState("Project");
+  // The form's own category: picking one in the form must not switch the page tab behind it.
+  const [newCategory, setNewCategory] = useState<BillingCategory>("Billing");
   const [newTeamLeader, setNewTeamLeader] = useState("");
   const [newDescription, setNewDescription] = useState("");
+  // Field errors show after the first Create, or once a field has been left.
+  const [newSubmitted, setNewSubmitted] = useState(false);
+  const [newTouched, setNewTouched] = useState({ name: false, description: false });
 
   // Load from the data service (mock JSON or API), then apply local edits
   // saved in this browser on top of it.
@@ -212,8 +247,23 @@ export default function ProjectsWork() {
   useEffect(() => {
     if (!hasLoaded || !USE_MOCK_DATA) return;
 
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    // Write only real changes, so two open tabs do not keep reloading each other.
+    const next = JSON.stringify(data);
+    if (localStorage.getItem(STORAGE_KEY) !== next) localStorage.setItem(STORAGE_KEY, next);
   }, [data, hasLoaded]);
+
+  // Another tab (or a Team Leader saving My Team Update) changed the saved
+  // data: reload, so this screen never writes an older copy over it.
+  useEffect(() => {
+    if (!USE_MOCK_DATA) return;
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || event.key === STORAGE_KEY || event.key === "allocationsRemoved_v1") {
+        setReloadKey((key) => key + 1);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   // A save failed on the server: tell the user and reload the real data.
   function handleSaveError(action: string, error: unknown) {
@@ -236,10 +286,26 @@ export default function ProjectsWork() {
     (item) => item.billingCategory === activeCategory
   );
 
-  const filteredItems =
-    activeFilter === "All"
-      ? categoryItems
-      : categoryItems.filter((item) => item.type === activeFilter);
+  const searchText = itemSearch.trim().toLowerCase();
+  const filteredItems = categoryItems.filter(
+    (item) =>
+      (activeFilter === "All" || item.type === activeFilter) &&
+      (!searchText ||
+        item.name.toLowerCase().includes(searchText) ||
+        item.teamLeaderName.toLowerCase().includes(searchText))
+  );
+
+  /** People (distinct) with hours on a category's work items. */
+  const peopleIn = (category: BillingCategory) => {
+    const ids = new Set(
+      data.workItems.filter((item) => item.billingCategory === category).map((item) => item.id)
+    );
+    return new Set(
+      data.employees
+        .filter((employee) => ids.has(employee.workItemId) && hoursOf(employee) > 0)
+        .map((employee) => employee.id)
+    ).size;
+  };
 
   const billingCount = data.workItems.filter(
     (item) => item.billingCategory === "Billing"
@@ -252,7 +318,19 @@ export default function ProjectsWork() {
   function handleCategoryChange(category: BillingCategory) {
     setActiveCategory(category);
     setActiveFilter("All");
+    setItemSearch("");
     setSelectedItem(null);
+    setNewType(typesFor(data.workTypes, category)[0]);
+  }
+
+  function openNewItem() {
+    setNewCategory(activeCategory);
+    setNewType(typesFor(data.workTypes, activeCategory)[0]);
+    setShowNewItem(true);
+  }
+
+  function handleNewCategoryChange(category: BillingCategory) {
+    setNewCategory(category);
     setNewType(typesFor(data.workTypes, category)[0]);
   }
 
@@ -261,23 +339,54 @@ export default function ProjectsWork() {
     setActiveFilter("All");
   }
 
+  // Problems with the New Work Item form, one per field ("" = fine).
+  const newItemProblems = {
+    name: !newName.trim()
+      ? "Enter the work item name."
+      : data.workItems.some(
+            (item) => item.name.trim().toLowerCase() === newName.trim().toLowerCase()
+          )
+        ? "A work item with this name already exists."
+        : "",
+    description: !newDescription.trim() ? "Enter a short description." : "",
+  };
+  const newItemError = (field: "name" | "description") =>
+    newSubmitted || newTouched[field] ? newItemProblems[field] : "";
+
+  function closeNewItem() {
+    setShowNewItem(false);
+    setNewName("");
+    setNewDescription("");
+    setNewTeamLeader("");
+    setNewSubmitted(false);
+    setNewTouched({ name: false, description: false });
+  }
+
+  // While the New Work Item form is open: Esc closes it and the page behind does not scroll.
+  useEffect(() => {
+    if (!showNewItem) return;
+    const html = document.documentElement;
+    const previous = { html: html.style.overflow, body: document.body.style.overflow };
+    html.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowNewItem(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      html.style.overflow = previous.html;
+      document.body.style.overflow = previous.body;
+      window.removeEventListener("keydown", onKey);
+      // Closed: start with a clean form (no red messages) next time.
+      setNewSubmitted(false);
+      setNewTouched({ name: false, description: false });
+    };
+  }, [showNewItem]);
+
   function handleCreateWorkItem() {
-    if (!newName.trim()) {
-      alert("Please enter the work item name.");
-      return;
-    }
-
-    if (!newDescription.trim()) {
-      alert("Please enter the description.");
-      return;
-    }
-
-    if (
-      data.workItems.some(
-        (item) => item.name.trim().toLowerCase() === newName.trim().toLowerCase()
-      )
-    ) {
-      alert("A work item with this name already exists.");
+    setNewSubmitted(true);
+    if (newItemProblems.name || newItemProblems.description) {
+      document.getElementById(newItemProblems.name ? "new-item-name" : "new-item-description")?.focus();
       return;
     }
 
@@ -291,7 +400,7 @@ export default function ProjectsWork() {
       teamLeaderName: newTeamLeader.trim() || "Manager",
       description: newDescription.trim(),
       peopleCount: 0,
-      billingCategory: activeCategory,
+      billingCategory: newCategory,
     };
 
     setData((previous) => ({
@@ -314,11 +423,9 @@ export default function ProjectsWork() {
       })
       .catch((error) => handleSaveError("save the work item", error));
 
-    setShowNewItem(false);
-    setNewName("");
-    setNewDescription("");
-    setNewTeamLeader("");
-    setNewType(typesFor(data.workTypes, activeCategory)[0]);
+    closeNewItem();
+    // Show the tab the new item was added to, so it is visible.
+    if (newCategory !== activeCategory) handleCategoryChange(newCategory);
     setActiveFilter("All");
   }
 
@@ -491,20 +598,23 @@ export default function ProjectsWork() {
         });
     }
 
-    // A Bench entry left with 0 hours is kept (sample data would bring it back)
-    // and is ignored by every screen.
+    // A Bench entry left with 0 hours is removed: the employee is off the Bench.
+    const leavesBench = (employee: Employee) =>
+      employee.id === employeeId && (benchChanges.get(employee.workItemId) ?? 1) <= 0;
     setData((previous) => ({
       ...previous,
       employees: [
-        ...previous.employees.map((employee) =>
-          employee.id === employeeId && benchChanges.has(employee.workItemId)
-            ? {
-                ...employee,
-                dailyHours: benchChanges.get(employee.workItemId)!,
-                allocation: Number(((benchChanges.get(employee.workItemId)! / 8) * 100).toFixed(1)),
-              }
-            : employee
-        ),
+        ...previous.employees
+          .filter((employee) => !leavesBench(employee))
+          .map((employee) =>
+            employee.id === employeeId && benchChanges.has(employee.workItemId)
+              ? {
+                  ...employee,
+                  dailyHours: benchChanges.get(employee.workItemId)!,
+                  allocation: Number(((benchChanges.get(employee.workItemId)! / 8) * 100).toFixed(1)),
+                }
+              : employee
+          ),
         newAllocation,
       ],
     }));
@@ -513,12 +623,13 @@ export default function ProjectsWork() {
       .addAllocation(newAllocation)
       .catch((error) => handleSaveError("add the employee", error));
     benchChanges.forEach((hours, benchItemId) =>
-      projectsWorkService
-        .updateAllocation(employeeId, benchItemId, {
-          dailyHours: hours,
-          allocation: Number(((hours / 8) * 100).toFixed(1)),
-        })
-        .catch((error) => handleSaveError("update the Bench hours", error))
+      (hours <= 0
+        ? projectsWorkService.removeAllocation(employeeId, benchItemId)
+        : projectsWorkService.updateAllocation(employeeId, benchItemId, {
+            dailyHours: hours,
+            allocation: Number(((hours / 8) * 100).toFixed(1)),
+          })
+      ).catch((error) => handleSaveError("update the Bench hours", error))
     );
 
     return true;
@@ -568,6 +679,36 @@ export default function ProjectsWork() {
     );
   }
 
+  const categories: {
+    key: BillingCategory;
+    title: string;
+    hint: string;
+    count: number;
+    icon: typeof BriefcaseIcon;
+  }[] = [
+    {
+      key: "Billing",
+      title: "Billing Projects",
+      hint: "Projects, billing POC, support and pre-sales",
+      count: billingCount,
+      icon: BriefcaseIcon,
+    },
+    {
+      key: "Non-Billing",
+      title: "Non-Billing Projects",
+      hint: "R&D, learning, bench and internal activities",
+      count: nonBillingCount,
+      icon: ClipboardIcon,
+    },
+  ];
+
+  const tabClass = (active: boolean) =>
+    `whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-semibold transition ${
+      active
+        ? "bg-[#68438A] text-white shadow-sm"
+        : "bg-white text-gray-600 ring-1 ring-inset ring-gray-200 hover:bg-[#F7F3FA] hover:text-[#68438A]"
+    }`;
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -576,15 +717,16 @@ export default function ProjectsWork() {
             Projects & Work
           </h1>
           <p className="text-sm text-gray-500 mt-1">
-            Manage billing and non-billing work items.
+            Manage billing and non-billing work items and the people on them.
           </p>
         </div>
 
         <button
-          onClick={() => setShowNewItem(true)}
-          className="bg-[#68438A] hover:bg-[#55346F] text-white px-4 py-2.5 rounded-lg text-sm font-semibold"
+          onClick={openNewItem}
+          className="inline-flex items-center gap-2 bg-[#68438A] hover:bg-[#55346F] text-white px-4 py-2.5 rounded-lg text-sm font-semibold shadow-sm"
         >
-          + New Work Item
+          <PlusIcon className="h-4 w-4" />
+          New Work Item
         </button>
       </div>
 
@@ -600,280 +742,434 @@ export default function ProjectsWork() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <button
-          onClick={() => handleCategoryChange("Billing")}
-          className={`text-left rounded-xl border p-5 transition ${
-            activeCategory === "Billing"
-              ? "border-[#68438A] bg-[#F5F0F9] shadow-sm"
-              : "border-gray-200 bg-white hover:border-[#BDA8D0]"
-          }`}
-        >
-          <p className="text-sm font-semibold text-gray-500">
-            Billing Projects
-          </p>
-          <p className="text-2xl font-bold text-[#68438A] mt-2">
-            {billingCount}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            Projects, billing POC, support and pre-sales
-          </p>
-        </button>
-
-        <button
-          onClick={() => handleCategoryChange("Non-Billing")}
-          className={`text-left rounded-xl border p-5 transition ${
-            activeCategory === "Non-Billing"
-              ? "border-[#68438A] bg-[#F5F0F9] shadow-sm"
-              : "border-gray-200 bg-white hover:border-[#BDA8D0]"
-          }`}
-        >
-          <p className="text-sm font-semibold text-gray-500">
-            Non-Billing Projects
-          </p>
-          <p className="text-2xl font-bold text-[#68438A] mt-2">
-            {nonBillingCount}
-          </p>
-          <p className="text-xs text-gray-500 mt-1">
-            R&D, learning, bench and internal activities
-          </p>
-        </button>
+      {/* Billing / Non-Billing switch */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4" role="group" aria-label="Billing category">
+        {categories.map((category) => {
+          const active = activeCategory === category.key;
+          const Icon = category.icon;
+          const people = peopleIn(category.key);
+          return (
+            <button
+              key={category.key}
+              onClick={() => handleCategoryChange(category.key)}
+              aria-pressed={active}
+              className={`flex items-start gap-4 text-left rounded-xl border p-5 transition ${
+                active
+                  ? "border-[#68438A] bg-[#F5F0F9] shadow-sm ring-1 ring-[#68438A]"
+                  : "border-[#E8E1ED] bg-white hover:border-[#BDA8D0] hover:shadow-sm"
+              }`}
+            >
+              <span
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${
+                  active ? "bg-[#68438A] text-white" : "bg-[#F1EAF7] text-[#68438A]"
+                }`}
+              >
+                <Icon className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-gray-600">{category.title}</span>
+                <span className="mt-1 flex items-baseline gap-3">
+                  <span className="text-2xl font-bold text-[#38234F]">{category.count}</span>
+                  <span className="text-sm text-gray-500">
+                    work items · {people} {people === 1 ? "person" : "people"}
+                  </span>
+                </span>
+                <span className="mt-1 block text-xs text-gray-500">{category.hint}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="bg-white border border-gray-200 rounded-xl p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div>
-            <h2 className="font-bold text-[#38234F]">
-              {activeCategory} Work Items
-            </h2>
-            <p className="text-xs text-gray-500 mt-1">
-              Select a work type to filter the items.
-            </p>
+      {/* Toolbar: work type tabs + search */}
+      <Card className="p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Work type">
+            <button
+              role="tab"
+              aria-selected={activeFilter === "All"}
+              onClick={() => setActiveFilter("All")}
+              className={tabClass(activeFilter === "All")}
+            >
+              All ({categoryItems.length})
+            </button>
+
+            {availableTypes.map((type) => {
+              const count = categoryItems.filter((item) => item.type === type).length;
+              return (
+                <button
+                  key={type}
+                  role="tab"
+                  aria-selected={activeFilter === type}
+                  onClick={() => setActiveFilter(type)}
+                  className={tabClass(activeFilter === type)}
+                >
+                  {type} ({count})
+                </button>
+              );
+            })}
           </div>
-          <span className="text-xs font-semibold text-[#68438A] bg-[#F1EAF7] px-3 py-1.5 rounded-full">
-            {categoryItems.length} Items
+
+          <div className="relative w-full lg:w-80">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+            <input
+              type="search"
+              value={itemSearch}
+              onChange={(event) => setItemSearch(event.target.value)}
+              placeholder="Search work items or Team Leader"
+              aria-label="Search work items or Team Leader"
+              className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-8 text-sm outline-none focus:border-[#68438A] focus:ring-2 focus:ring-[#68438A]/15"
+            />
+            {itemSearch && (
+              <button
+                type="button"
+                onClick={() => setItemSearch("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-700"
+              >
+                <XIcon className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <div>
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold text-[#38234F]">
+            {activeFilter === "All" ? `${activeCategory} Work Items` : activeFilter}
+          </h2>
+          <span className="text-sm text-gray-500">
+            {filteredItems.length} {filteredItems.length === 1 ? "item" : "items"}
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setActiveFilter("All")}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-              activeFilter === "All"
-                ? "bg-[#68438A] text-white"
-                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-            }`}
-          >
-            All ({categoryItems.length})
-          </button>
-
-          {availableTypes.map((type) => {
-            const count = categoryItems.filter(
-              (item) => item.type === type
-            ).length;
-
-            return (
-              <button
-                key={type}
-                onClick={() => setActiveFilter(type)}
-                className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-                  activeFilter === type
-                    ? "bg-[#68438A] text-white"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-                }`}
-              >
-                {type} ({count})
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        <h2 className="text-lg font-bold text-[#38234F] mb-4">
-          {activeFilter === "All"
-            ? `${activeCategory} Items`
-            : activeFilter}
-        </h2>
-
-        {filteredItems.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+        {!hasLoaded && !loadError ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton key={index} className="h-36 rounded-xl" />
+            ))}
+          </div>
+        ) : filteredItems.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
             {filteredItems.map((item) => {
-              const employeeCount = data.employees.filter(
+              const people = data.employees.filter(
                 (employee) => employee.workItemId === item.id
-              ).length;
+              );
+              const employeeCount = people.length;
+
+              const accent = WORK_TYPE_ACCENTS[item.type] ?? WORK_TYPE_ACCENTS.Project;
 
               return (
                 <button
                   key={item.id}
                   onClick={() => setSelectedItem(item)}
-                  className="w-full sm:max-w-[240px] min-h-[125px] text-left bg-white border border-gray-200 rounded-xl p-3 shadow-sm hover:border-[#A98BC2] hover:shadow-md transition"
+                  className="group relative flex flex-col overflow-hidden rounded-xl border border-[#ECE6F1] bg-white px-4 py-3.5 text-left shadow-[0_1px_2px_rgba(56,35,79,0.04)] transition duration-300 hover:-translate-y-0.5 hover:border-[#D9CBE5] hover:shadow-[0_12px_28px_-12px_rgba(56,35,79,0.25)] focus-visible:outline-2 focus-visible:outline-[#68438A]"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-[10px] font-semibold text-[#68438A] bg-[#F1EAF7] px-2 py-1 rounded-full">
-                      {item.type}
-                    </span>
-                    <span className="text-[#68438A] text-sm">→</span>
-                  </div>
+                  {/* soft corner glow in the work type's colour */}
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute -right-10 -top-10 h-24 w-24 rounded-full opacity-60 blur-2xl transition duration-500 group-hover:scale-125 group-hover:opacity-100 ${accent.glow}`}
+                  />
 
-                  <h3 className="text-sm font-bold text-[#38234F] mt-3 line-clamp-2">
+                  <span className="relative flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-500">
+                    <span className={`h-2 w-2 rounded-full ${accent.dot}`} aria-hidden="true" />
+                    {item.type}
+                  </span>
+
+                  <h3 className="relative mt-2 text-base font-semibold leading-snug tracking-tight text-[#2A1A3B] line-clamp-2">
                     {item.name}
                   </h3>
 
-                  <p className="text-xs text-gray-500 mt-2">
-                    Team Leader: {item.teamLeaderName}
-                  </p>
-
-                  <p className="text-xs text-gray-500 mt-1">
-                    {employeeCount} Employees
-                  </p>
-
-                  {item.type === "Bench" && extraBenchCount > 0 && (
-                    <p className="text-xs text-orange-600 mt-1">
-                      + {extraBenchCount} with free hours
+                  <div className="relative mt-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gray-400">
+                      Team Leader
                     </p>
-                  )}
+                    <p className="mt-0.5 truncate text-sm font-medium text-gray-700">
+                      {item.teamLeaderName}
+                    </p>
+                  </div>
+
+                  <div className="relative mt-auto pt-3">
+                    <div className="flex items-end justify-between gap-3 border-t border-[#F1ECF5] pt-3">
+                      <div>
+                        <p className="flex items-baseline gap-1.5">
+                          <span
+                            className={`text-2xl font-bold leading-none tabular-nums ${
+                              employeeCount > 0 ? "text-[#38234F]" : "text-gray-300"
+                            }`}
+                          >
+                            {employeeCount}
+                          </span>{" "}
+                          <span className="text-sm font-medium text-gray-500">Employees</span>
+                        </p>
+                        {employeeCount === 0 && item.type !== "Bench" && (
+                          <p className="mt-1 text-xs font-medium text-amber-700">No one assigned yet</p>
+                        )}
+                        {item.type === "Bench" && extraBenchCount > 0 && (
+                          <p className="mt-1.5 text-xs font-medium text-blue-700">
+                            + {extraBenchCount} with free hours
+                          </p>
+                        )}
+                      </div>
+
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#E8E1ED] text-gray-400 transition duration-300 group-hover:border-[#68438A] group-hover:bg-[#68438A] group-hover:text-white">
+                        <ArrowRightIcon className="h-4 w-4 transition group-hover:translate-x-0.5" />
+                      </span>
+                    </div>
+                  </div>
                 </button>
               );
             })}
           </div>
         ) : (
-          <div className="bg-white border border-dashed border-gray-300 rounded-xl p-10 text-center">
-            <p className="text-gray-500 text-sm">
-              No work items found in this category.
-            </p>
-            <button
-              onClick={() => setShowNewItem(true)}
-              className="text-sm font-semibold text-[#68438A] mt-3 hover:underline"
-            >
-              + Create New Work Item
-            </button>
-          </div>
+          <Card>
+            {searchText ? (
+              <EmptyState
+                icon={SearchIcon}
+                tone="slate"
+                title={`No work items match "${itemSearch.trim()}".`}
+                description="Try another name or Team Leader."
+                action={{ label: "Clear search", onClick: () => setItemSearch("") }}
+              />
+            ) : (
+              <EmptyState
+                icon={BriefcaseIcon}
+                tone="purple"
+                title="No work items found in this category."
+                description="Create one to start assigning people."
+                action={{ label: "Create New Work Item", onClick: openNewItem }}
+              />
+            )}
+          </Card>
         )}
       </div>
 
-      {showNewItem && (
-        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-xl shadow-xl p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-lg font-bold text-[#38234F]">
-                  New Work Item
-                </h2>
-                <p className="text-xs text-gray-500 mt-1">
-                  Create a new {activeCategory.toLowerCase()} item.
-                </p>
-              </div>
-              <button
-                onClick={() => setShowNewItem(false)}
-                className="text-gray-500 hover:text-gray-800 text-xl"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Billing Category
-                </label>
-                <select
-                  value={activeCategory}
-                  onChange={(event) =>
-                    handleCategoryChange(
-                      event.target.value as BillingCategory
-                    )
-                  }
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+      {showNewItem &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-[#1E1029]/50 p-3 backdrop-blur-[2px] sm:p-4"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setShowNewItem(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="new-item-title"
+              className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-start justify-between gap-4 border-b border-[#F1ECF5] px-5 py-4 sm:px-6">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F1EAF7] text-[#68438A]">
+                    <PlusIcon className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h2 id="new-item-title" className="text-lg font-bold text-[#38234F]">
+                      New Work Item
+                    </h2>
+                    <p className="text-sm text-gray-500">
+                      Create a new {newCategory.toLowerCase()} item and assign people later.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowNewItem(false)}
+                  aria-label="Close"
+                  className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
                 >
-                  <option value="Billing">Billing</option>
-                  <option value="Non-Billing">Non-Billing</option>
-                </select>
+                  <XIcon className="h-5 w-5" />
+                </button>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Work Item Name <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={newName}
-                  onChange={(event) => setNewName(event.target.value)}
-                  placeholder="Enter work item name"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
-                />
+              {/* Body */}
+              <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
+                {/* Billing category */}
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold text-[#3F4759]">Billing Category</legend>
+                  <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Billing Category">
+                    {(
+                      [
+                        { key: "Billing", icon: BriefcaseIcon, note: "Client work that is billed" },
+                        { key: "Non-Billing", icon: ClipboardIcon, note: "R&D, learning and internal" },
+                      ] as const
+                    ).map(({ key, icon: CategoryIcon, note }) => {
+                      const selected = newCategory === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => handleNewCategoryChange(key)}
+                          className={`flex items-center gap-3 rounded-xl border-2 p-3 text-left transition ${
+                            selected
+                              ? "border-[#68438A] bg-[#F7F2FB]"
+                              : "border-[#ECE6F1] hover:border-[#C9B5DA] hover:bg-[#FBF9FC]"
+                          }`}
+                        >
+                          <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                              selected ? "bg-[#68438A] text-white" : "bg-[#F1EAF7] text-[#68438A]"
+                            }`}
+                          >
+                            <CategoryIcon className="h-4 w-4" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block text-sm font-semibold text-[#38234F]">{key}</span>
+                            <span className="block text-xs text-gray-500">{note}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {/* Name */}
+                <div>
+                  <label htmlFor="new-item-name" className="mb-1.5 block text-sm font-semibold text-[#3F4759]">
+                    Work Item Name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    id="new-item-name"
+                    type="text"
+                    autoFocus
+                    value={newName}
+                    onChange={(event) => setNewName(event.target.value)}
+                    onBlur={() => setNewTouched((t) => ({ ...t, name: true }))}
+                    placeholder="Enter work item name"
+                    aria-invalid={Boolean(newItemError("name"))}
+                    aria-describedby={newItemError("name") ? "new-item-name-error" : undefined}
+                    className={`w-full rounded-lg border px-3 py-2.5 text-sm text-[#1B2433] outline-none transition placeholder:text-gray-400 focus:ring-4 ${
+                      newItemError("name")
+                        ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                        : "border-[#DDD3E6] focus:border-[#68438A] focus:ring-[#68438A]/10"
+                    }`}
+                  />
+                  {newItemError("name") && (
+                    <p id="new-item-name-error" className="mt-1 flex items-center gap-1 text-xs font-medium text-red-600">
+                      <AlertIcon className="h-3.5 w-3.5 shrink-0" />
+                      {newItemError("name")}
+                    </p>
+                  )}
+                </div>
+
+                {/* Work type chips */}
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold text-[#3F4759]">Work Type</legend>
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Work Type">
+                    {typesFor(data.workTypes, newCategory).map((type) => {
+                      const selected = newType === type;
+                      const accent = WORK_TYPE_ACCENTS[type] ?? WORK_TYPE_ACCENTS.Project;
+                      return (
+                        <button
+                          key={type}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setNewType(type)}
+                          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+                            selected
+                              ? "border-[#68438A] bg-[#68438A] text-white shadow-sm"
+                              : "border-[#E2D6EC] bg-white text-gray-700 hover:border-[#C9B5DA] hover:bg-[#FBF9FC]"
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full ${selected ? "bg-white" : accent.dot}`}
+                            aria-hidden="true"
+                          />
+                          {type}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                {/* Team leader */}
+                <div>
+                  <label htmlFor="new-item-leader" className="mb-1.5 block text-sm font-semibold text-[#3F4759]">
+                    Team Leader
+                  </label>
+                  <div className="relative">
+                    <select
+                      id="new-item-leader"
+                      value={newTeamLeader}
+                      onChange={(event) => setNewTeamLeader(event.target.value)}
+                      className="w-full appearance-none rounded-lg border border-[#DDD3E6] bg-white py-2.5 pl-3 pr-10 text-sm text-[#1B2433] outline-none transition focus:border-[#68438A] focus:ring-4 focus:ring-[#68438A]/10"
+                    >
+                      <option value="">Keep with Manager</option>
+                      {data.teamLeaders.map((leader) => (
+                        <option key={leader.id} value={leader.name}>
+                          {leader.name}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDownIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">You can change this later from the work item page.</p>
+                </div>
+
+                {/* Description */}
+                <div>
+                  <label htmlFor="new-item-description" className="mb-1.5 block text-sm font-semibold text-[#3F4759]">
+                    Description <span className="text-red-500">*</span>
+                  </label>
+                  <textarea
+                    id="new-item-description"
+                    value={newDescription}
+                    onChange={(event) => setNewDescription(event.target.value)}
+                    onBlur={() => setNewTouched((t) => ({ ...t, description: true }))}
+                    placeholder="Enter description"
+                    rows={3}
+                    aria-invalid={Boolean(newItemError("description"))}
+                    aria-describedby={newItemError("description") ? "new-item-description-error" : undefined}
+                    className={`w-full resize-none rounded-lg border px-3 py-2.5 text-sm text-[#1B2433] outline-none transition placeholder:text-gray-400 focus:ring-4 ${
+                      newItemError("description")
+                        ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                        : "border-[#DDD3E6] focus:border-[#68438A] focus:ring-[#68438A]/10"
+                    }`}
+                  />
+                  {newItemError("description") && (
+                    <p
+                      id="new-item-description-error"
+                      className="mt-1 flex items-center gap-1 text-xs font-medium text-red-600"
+                    >
+                      <AlertIcon className="h-3.5 w-3.5 shrink-0" />
+                      {newItemError("description")}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Work Type
-                </label>
-                <select
-                  value={newType}
-                  onChange={(event) => setNewType(event.target.value)}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+              {/* Footer */}
+              <div className="flex gap-3 border-t border-[#F1ECF5] bg-white px-5 py-4 sm:justify-end sm:px-6">
+                <button
+                  type="button"
+                  onClick={() => setShowNewItem(false)}
+                  className="group flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#E2D6EC] bg-[#F7F2FB] px-5 py-2.5 text-sm font-semibold text-[#5A3878] transition hover:-translate-y-px hover:border-[#C9B5DA] hover:bg-[#EFE6F6] hover:shadow-sm active:translate-y-0 sm:flex-none"
                 >
-                  {availableTypes.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Team Leader
-                </label>
-                <select
-                  value={newTeamLeader}
-                  onChange={(event) =>
-                    setNewTeamLeader(event.target.value)
-                  }
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#68438A]/10 transition group-hover:bg-[#68438A]/15">
+                    <XIcon className="h-3.5 w-3.5" />
+                  </span>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateWorkItem}
+                  className="group flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-gradient-to-r from-[#5A3878] to-[#7B4A9A] px-6 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#68438A]/25 transition hover:-translate-y-px hover:from-[#4E2F6A] hover:to-[#6E3F8C] hover:shadow-lg hover:shadow-[#68438A]/30 active:translate-y-0 active:shadow-sm sm:flex-none"
                 >
-                  <option value="">Keep with Manager</option>
-                  {data.teamLeaders.map((leader) => (
-                    <option key={leader.id} value={leader.name}>
-                      {leader.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-1">
-                  Description <span className="text-red-500">*</span>
-                </label>
-                <textarea
-                  value={newDescription}
-                  onChange={(event) =>
-                    setNewDescription(event.target.value)
-                  }
-                  placeholder="Enter description"
-                  rows={2}
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm resize-none"
-                />
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white/20 transition group-hover:bg-white/30">
+                    <CheckIcon className="h-3.5 w-3.5" />
+                  </span>
+                  Create Work Item
+                </button>
               </div>
             </div>
-
-            <div className="flex justify-end gap-3 mt-5">
-              <button
-                onClick={() => setShowNewItem(false)}
-                className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-600"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleCreateWorkItem}
-                className="px-5 py-2 rounded-lg bg-[#68438A] hover:bg-[#55346F] text-white text-sm font-semibold"
-              >
-                Create Work Item
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

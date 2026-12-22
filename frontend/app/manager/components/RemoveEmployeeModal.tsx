@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { AlertIcon, ArrowRightIcon, CheckIcon, SearchIcon, TrashIcon, XIcon } from "../../components/ui/Icons";
+import { initials } from "../../components/ui/tones";
 
 type BillingStatus = "Billable" | "Non-Billable";
 
@@ -87,61 +90,99 @@ export default function RemoveEmployeeModal({
     onClose();
   }
 
-  return (
-    <div className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4">
+  // Lock page scroll and close on Esc while open.
+  useEffect(() => {
+    const html = document.documentElement;
+    const previous = [html.style.overflow, document.body.style.overflow];
+    html.style.overflow = "hidden";
+    document.body.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      [html.style.overflow, document.body.style.overflow] = previous;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const pct = (hours: number) => Math.round((hours / 8) * 100);
+  const cancelClass =
+    "group inline-flex items-center gap-2 rounded-xl border border-[#E2D6EC] bg-white px-4 py-2.5 text-sm font-semibold text-[#5A3878] transition hover:border-[#CDB8DE] hover:bg-[#F7F2FB] active:scale-[0.98]";
+  const dangerClass =
+    "inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-500 py-2.5 pl-2.5 pr-5 text-sm font-semibold text-white shadow-md shadow-red-600/25 transition hover:-translate-y-px hover:shadow-lg hover:shadow-red-600/30 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:hover:translate-y-0";
+
+  if (typeof document === "undefined") return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[60] flex items-center justify-center overscroll-contain bg-[#1E1230]/45 p-4 backdrop-blur-[2px]"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="remove-employee-title"
-        className="bg-white w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl shadow-xl"
+        className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl shadow-[#1E1230]/20"
       >
-        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100">
-          <div>
-            <h2 id="remove-employee-title" className="text-lg font-bold text-[#38234F]">
+        {/* Header */}
+        <div className="flex items-start gap-3 border-b border-[#F1ECF5] px-6 py-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600 ring-1 ring-inset ring-red-600/10">
+            <TrashIcon className="h-[18px] w-[18px]" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id="remove-employee-title" className="text-base font-semibold text-[#2A1A3B]">
               {confirming ? "Confirm Removal" : "Remove Employee"}
             </h2>
-            <p className="text-xs text-gray-500">
-              {confirming
-                ? "Please check the details before removing."
-                : `Choose an employee to remove from ${selectedItem.name}`}
+            <p className="truncate pt-0.5 text-xs text-gray-500">
+              {confirming ? (
+                "Please check the details before removing."
+              ) : (
+                <>
+                  Choose an employee to remove from <span className="font-medium text-[#5A3878]">{selectedItem.name}</span>
+                </>
+              )}
             </p>
           </div>
-
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-700 text-2xl leading-none"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
             aria-label="Close"
           >
-            ×
+            <XIcon className="h-4 w-4" />
           </button>
         </div>
 
         {!confirming ? (
           <>
-            <div className="p-5 space-y-3">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
               {projectEmployees.length === 0 ? (
-                <p className="py-6 text-center text-sm text-gray-500">
-                  No employees are assigned to this work item.
-                </p>
+                <p className="py-8 text-center text-sm text-gray-500">No employees are assigned to this work item.</p>
               ) : (
                 <>
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search by name, ID or designation"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none focus:border-[#68438A]"
-                  />
+                  <div className="relative">
+                    <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <input
+                      type="text"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search by name, ID or designation"
+                      className="w-full rounded-xl border border-[#E8E1ED] bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition placeholder:text-gray-400 focus:border-[#68438A] focus:ring-4 focus:ring-[#68438A]/10"
+                    />
+                  </div>
 
-                  <div className="max-h-72 overflow-y-auto divide-y divide-gray-100 rounded-lg border border-gray-200">
+                  <div className="mt-3 max-h-72 divide-y divide-[#F3EFF7] overflow-y-auto overscroll-contain rounded-xl border border-[#ECE7F1]">
                     {visible.map((employee) => {
                       const isSelected = employee.id === selectedId;
+                      const isBillable = employee.billingStatus === "Billable";
                       return (
                         <label
                           key={employee.id}
-                          className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 ${
-                            isSelected ? "bg-[#F5F0F9]" : "hover:bg-gray-50"
+                          className={`flex cursor-pointer items-center gap-3 px-3.5 py-3 transition ${
+                            isSelected ? "bg-red-50/60" : "hover:bg-[#FAF8FC]"
                           }`}
                         >
                           <input
@@ -149,57 +190,54 @@ export default function RemoveEmployeeModal({
                             name="remove-employee"
                             checked={isSelected}
                             onChange={() => setSelectedId(employee.id)}
-                            className="accent-[#68438A]"
+                            className="sr-only"
                           />
+                          <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                              isSelected ? "bg-red-100 text-red-700" : "bg-[#F3EDF7] text-[#5A3878]"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {initials(employee.name)}
+                          </span>
                           <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-[#38234F]">
-                              {employee.name}
-                            </span>
-                            <span className="block truncate text-[11px] text-gray-500">
+                            <span className="block truncate text-sm font-semibold text-[#2A1A3B]">{employee.name}</span>
+                            <span className="block truncate text-xs text-gray-500">
                               EMP{String(employee.id).padStart(3, "0")} · {employee.designation || "—"}
                             </span>
                           </span>
-                          <span className="text-right text-[11px]">
-                            <span className="block font-semibold text-[#38234F]">
-                              {round(hoursOf(employee))}h
-                            </span>
-                            <span
-                              className={
-                                employee.billingStatus === "Billable"
-                                  ? "text-green-700"
-                                  : "text-gray-500"
-                              }
-                            >
-                              {employee.billingStatus}
-                            </span>
+                          <span className="shrink-0 text-right text-xs">
+                            <span className="block font-semibold tabular-nums text-[#2A1A3B]">{round(hoursOf(employee))}h</span>
+                            <span className={isBillable ? "text-emerald-600" : "text-gray-400"}>{employee.billingStatus}</span>
+                          </span>
+                          <span
+                            className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition ${
+                              isSelected ? "border-red-600 bg-red-600 text-white" : "border-gray-300 bg-white"
+                            }`}
+                            aria-hidden="true"
+                          >
+                            {isSelected && <CheckIcon className="h-3 w-3" />}
                           </span>
                         </label>
                       );
                     })}
                     {visible.length === 0 && (
-                      <p className="px-3 py-6 text-center text-sm text-gray-500">
-                        No employees match your search.
-                      </p>
+                      <p className="px-3 py-8 text-center text-sm text-gray-500">No employees match your search.</p>
                     )}
                   </div>
                 </>
               )}
             </div>
 
-            <div className="flex justify-end gap-3 px-5 py-3 border-t border-gray-100">
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-600 hover:bg-gray-50"
-              >
+            <div className="flex items-center justify-end gap-3 border-t border-[#F1ECF5] bg-[#FCFBFD] px-6 py-3.5">
+              <button type="button" onClick={onClose} className={cancelClass}>
+                <XIcon className="h-4 w-4 transition group-hover:rotate-90" />
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirming(true)}
-                disabled={!selected}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold disabled:opacity-50"
-              >
+              <button type="button" onClick={() => setConfirming(true)} disabled={!selected} className={dangerClass}>
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20">
+                  <ArrowRightIcon className="h-3.5 w-3.5" />
+                </span>
                 Remove
               </button>
             </div>
@@ -207,62 +245,97 @@ export default function RemoveEmployeeModal({
         ) : (
           selected && (
             <>
-              <div className="p-5 space-y-4">
-                <p className="text-sm text-gray-700">
-                  Are you sure you want to remove{" "}
-                  <span className="font-semibold text-[#38234F]">{selected.name}</span> from{" "}
-                  <span className="font-semibold text-[#38234F]">{selectedItem.name}</span>?
-                </p>
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-5">
+                {/* Who */}
+                <div className="flex items-center gap-3">
+                  <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-red-50 text-sm font-semibold text-red-700 ring-4 ring-red-50/60">
+                    {initials(selected.name)}
+                  </span>
+                  <p className="text-sm leading-relaxed text-gray-600">
+                    Are you sure you want to remove{" "}
+                    <span className="font-semibold text-[#2A1A3B]">{selected.name}</span> from{" "}
+                    <span className="font-semibold text-[#2A1A3B]">{selectedItem.name}</span>?
+                  </p>
+                </div>
 
-                <div className="rounded-lg border border-[#EEE6F4] bg-[#FBF9FD] p-3 text-sm">
-                  <div className="flex justify-between py-1">
-                    <span className="text-gray-500">Hours on this work item</span>
-                    <span className="font-semibold text-[#38234F]">
-                      {removedHours}h ({Math.round((removedHours / 8) * 100)}%)
-                    </span>
-                  </div>
-                  <div className="flex justify-between py-1">
+                {/* Impact */}
+                <div className="rounded-xl border border-[#ECE7F1] bg-[#FCFBFD] p-4">
+                  <div className="flex items-baseline justify-between text-xs">
                     <span className="text-gray-500">Total utilization</span>
-                    <span className="font-semibold text-[#38234F]">
-                      {Math.round((totalHours / 8) * 100)}% → {Math.round((remainingHours / 8) * 100)}%
+                    <span className="font-semibold tabular-nums text-[#2A1A3B]">
+                      {pct(totalHours)}% <span className="font-normal text-gray-400">→</span> {pct(remainingHours)}%
                     </span>
                   </div>
-                  <div className="flex justify-between py-1">
-                    <span className="text-gray-500">Billing status here</span>
-                    <span className="font-semibold text-[#38234F]">{selected.billingStatus}</span>
+                  <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-gray-200" aria-hidden="true">
+                    <div className="h-full bg-[#68438A]" style={{ width: `${Math.min(100, pct(remainingHours))}%` }} />
+                    <div
+                      className="h-full bg-[repeating-linear-gradient(45deg,#FCA5A5_0_4px,#FEE2E2_4px_8px)]"
+                      style={{ width: `${Math.max(0, Math.min(100, pct(totalHours)) - Math.min(100, pct(remainingHours)))}%` }}
+                    />
                   </div>
+                  <div className="flex items-center gap-4 pt-2 text-[11px] text-gray-500">
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-[#68438A]" /> Stays
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-red-300" /> Removed
+                    </span>
+                  </div>
+
+                  <dl className="mt-3 space-y-1.5 border-t border-[#F1ECF5] pt-3 text-sm">
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-gray-500">Hours on this work item</dt>
+                      <dd className="font-semibold tabular-nums text-[#2A1A3B]">
+                        {removedHours}h ({pct(removedHours)}%)
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                      <dt className="text-gray-500">Billing status here</dt>
+                      <dd className={`font-semibold ${selected.billingStatus === "Billable" ? "text-emerald-600" : "text-gray-600"}`}>
+                        {selected.billingStatus}
+                      </dd>
+                    </div>
+                  </dl>
                 </div>
 
                 {directReports.length > 0 && (
-                  <p className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-700">
-                    {directReports.length} employee{directReports.length > 1 ? "s report" : " reports"} to{" "}
-                    {selected.name} on this work item ({directReports.map((e) => e.name).join(", ")}).
-                    They will move under the next senior person.
+                  <p className="flex gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+                    <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      {directReports.length} employee{directReports.length > 1 ? "s report" : " reports"} to {selected.name} on
+                      this work item ({directReports.map((e) => e.name).join(", ")}). They will move under the next senior
+                      person.
+                    </span>
                   </p>
                 )}
                 {otherWork === 0 && (
-                  <p className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-700">
-                    {selected.name} has no other work and will show as On Bench in Utilization Gaps.
+                  <p className="flex gap-2.5 rounded-xl border border-amber-200/70 bg-amber-50 px-3.5 py-3 text-sm text-amber-800">
+                    <AlertIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{selected.name} has no other work and will show as On Bench in Utilization Gaps.</span>
                   </p>
                 )}
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-gray-400">
                   The employee stays in the Resource Directory. You can add them back with Add Employee.
                 </p>
               </div>
 
-              <div className="flex justify-end gap-3 px-5 py-3 border-t border-gray-100">
+              <div className="flex items-center justify-end gap-3 border-t border-[#F1ECF5] bg-[#FCFBFD] px-6 py-3.5">
                 <button
                   type="button"
                   onClick={() => (initialEmployeeId !== null ? onClose() : setConfirming(false))}
-                  className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-gray-600 hover:bg-gray-50"
+                  className={cancelClass}
                 >
+                  {initialEmployeeId !== null ? (
+                    <XIcon className="h-4 w-4 transition group-hover:rotate-90" />
+                  ) : (
+                    <ArrowRightIcon className="h-4 w-4 rotate-180 transition group-hover:-translate-x-0.5" />
+                  )}
                   {initialEmployeeId !== null ? "Cancel" : "Back"}
                 </button>
-                <button
-                  type="button"
-                  onClick={handleConfirm}
-                  className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-sm font-semibold"
-                >
+                <button type="button" onClick={handleConfirm} className={dangerClass}>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-white/20">
+                    <TrashIcon className="h-3.5 w-3.5" />
+                  </span>
                   Yes, Remove
                 </button>
               </div>
@@ -270,6 +343,7 @@ export default function RemoveEmployeeModal({
           )
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

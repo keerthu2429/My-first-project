@@ -1,8 +1,48 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { homeFor, login, type UserRole } from "../../lib/auth";
+import { EyeIcon, EyeOffIcon } from "../components/ui/Icons";
+
+type Field = "email" | "password";
+
+// Last email that signed in successfully for each role, on this computer only.
+// Passwords are never stored here; the browser's password manager fills them.
+const REMEMBERED_EMAILS_KEY = "loginEmailByRole_v1";
+
+function readRememberedEmails(): Partial<Record<UserRole, string>> {
+  try {
+    return JSON.parse(localStorage.getItem(REMEMBERED_EMAILS_KEY) || "{}");
+  } catch {
+    return {};
+  }
+}
+
+function rememberEmail(role: UserRole, email: string) {
+  try {
+    localStorage.setItem(
+      REMEMBERED_EMAILS_KEY,
+      JSON.stringify({ ...readRememberedEmails(), [role]: email })
+    );
+  } catch {
+    // Storage full or blocked: remembering is only a convenience.
+  }
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** Returns an error message for the field, or "" when it is valid. */
+function validate(field: Field, value: string) {
+  if (field === "email") {
+    const email = value.trim();
+    if (!email) return "Enter your official email.";
+    if (!EMAIL_PATTERN.test(email)) return "Enter a valid email address, e.g. name@company.com.";
+    return "";
+  }
+  if (!value) return "Enter your password.";
+  return "";
+}
 
 export default function LoginPage() {
   const [role, setRole] = useState<UserRole>("Manager");
@@ -10,20 +50,58 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const [touched, setTouched] = useState<Record<Field, boolean>>({ email: false, password: false });
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  // On first load, fill the email last used for the selected role (Manager).
+  useEffect(() => {
+    const remembered = readRememberedEmails().Manager;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable after mount
+    if (remembered) setEmail((current) => current || remembered);
+  }, []);
+
+  // Switching role shows that role's account: its remembered email, empty password.
+  const selectRole = (next: UserRole) => {
+    setMessage("");
+    if (next === role) return;
+    setRole(next);
+    setEmail(readRememberedEmails()[next] ?? "");
+    setPassword("");
+    setShowPassword(false);
+    setTouched({ email: false, password: false });
+  };
+
+  // Field errors show once the field was left or the form was submitted.
+  const errors: Record<Field, string> = {
+    email: touched.email ? validate("email", email) : "",
+    password: touched.password ? validate("password", password) : "",
+  };
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setMessage("");
+    setTouched({ email: true, password: true });
+
+    const emailError = validate("email", email);
+    const passwordError = validate("password", password);
+    if (emailError || passwordError) {
+      (emailError ? emailRef : passwordRef).current?.focus();
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const user = await login(email, password, role);
+      const user = await login(email.trim(), password, role);
 
       if (user.role !== "Manager" && user.role !== "Team Leader") {
         throw new Error("Invalid user role.");
       }
 
+      rememberEmail(role, email.trim());
       setMessage("Login successful! Redirecting...");
       window.location.href = homeFor(user.role);
     } catch (error) {
@@ -72,10 +150,7 @@ export default function LoginPage() {
           <div className="grid grid-cols-2 gap-3 mb-1.5">
             <button
               type="button"
-              onClick={() => {
-                setRole("Manager");
-                setMessage("");
-              }}
+              onClick={() => selectRole("Manager")}
               className={`rounded-xl border-2 p-1.5 text-center transition ${
                 role === "Manager"
                   ? "border-[#7B4A9A] shadow-[0_0_0_3px_rgba(123,74,154,0.15)]"
@@ -97,10 +172,7 @@ export default function LoginPage() {
 
             <button
               type="button"
-              onClick={() => {
-                setRole("Team Leader");
-                setMessage("");
-              }}
+              onClick={() => selectRole("Team Leader")}
               className={`rounded-xl border-2 p-1.5 text-center transition ${
                 role === "Team Leader"
                   ? "border-[#7B4A9A] shadow-[0_0_0_3px_rgba(123,74,154,0.15)]"
@@ -122,35 +194,79 @@ export default function LoginPage() {
           </div>
 
           {/* Login Form */}
-          <form onSubmit={handleLogin} className="space-y-1.5">
+          <form onSubmit={handleLogin} noValidate className="space-y-1.5">
             <div>
-              <label className="block text-xs font-semibold text-[#3F4759] mb-0.5">
+              <label htmlFor="login-email" className="block text-xs font-semibold text-[#3F4759] mb-0.5">
                 Official email
               </label>
 
               <input
+                ref={emailRef}
+                id="login-email"
                 type="email"
                 required
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
+                onBlur={() => setTouched((t) => ({ ...t, email: true }))}
                 placeholder="Enter your official email"
-                className="w-full border border-[#DDE3EE] rounded-lg px-3 py-1.5 text-sm text-[#1B2433] outline-none focus:border-[#7B4A9A] focus:ring-2 focus:ring-purple-100"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "login-email-error" : undefined}
+                className={`w-full border rounded-lg px-3 py-1.5 text-sm text-[#1B2433] outline-none focus:ring-2 ${
+                  errors.email
+                    ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                    : "border-[#DDE3EE] focus:border-[#7B4A9A] focus:ring-purple-100"
+                }`}
               />
+              {errors.email && (
+                <p id="login-email-error" className="mt-0.5 text-xs text-red-600">
+                  {errors.email}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#3F4759] mb-0.5">
+              <label htmlFor="login-password" className="block text-xs font-semibold text-[#3F4759] mb-0.5">
                 Password
               </label>
 
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="w-full border border-[#DDE3EE] rounded-lg px-3 py-1.5 text-sm text-[#1B2433] outline-none focus:border-[#7B4A9A] focus:ring-2 focus:ring-purple-100"
-              />
+              <div className="relative">
+                <input
+                  ref={passwordRef}
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onBlur={() => setTouched((t) => ({ ...t, password: true }))}
+                  placeholder="Enter your password"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "login-password-error" : undefined}
+                  className={`w-full border rounded-lg pl-3 pr-10 py-1.5 text-sm text-[#1B2433] outline-none focus:ring-2 ${
+                    errors.password
+                      ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                      : "border-[#DDE3EE] focus:border-[#7B4A9A] focus:ring-purple-100"
+                  }`}
+                />
+
+                {/* Show / hide password */}
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((value) => !value)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  title={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 hover:bg-purple-50 hover:text-[#70417F]"
+                >
+                  {showPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                </button>
+              </div>
+              {errors.password && (
+                <p id="login-password-error" className="mt-0.5 text-xs text-red-600">
+                  {errors.password}
+                </p>
+              )}
             </div>
 
             <div className="text-center">

@@ -32,3 +32,103 @@ body {
 }
 
 
+
+/* Team Structure tree (ProjectDetails). Phones: indented list. sm+: org chart with elbow connectors. */
+.org-tree {
+  --tree-line: #B39BC9;
+}
+.org-tree,
+.org-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.org-tree ul {
+  position: relative;
+  padding-left: 0.75rem;
+  margin-left: 0.5rem;
+  border-left: 1.5px solid var(--tree-line);
+}
+.org-tree li {
+  position: relative;
+  padding-top: 0.75rem;
+}
+.org-tree ul > li::before {
+  content: "";
+  position: absolute;
+  top: 2.25rem;
+  left: -0.75rem;
+  width: 0.625rem;
+  border-top: 1.5px solid var(--tree-line);
+}
+
+@media (min-width: 640px) {
+  .org-tree ul {
+    display: flex;
+    justify-content: center;
+    padding: 1.5rem 0 0;
+    margin: 0;
+    border-left: 0;
+  }
+  .org-tree ul::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 1.5rem;
+    border-left: 1.5px solid var(--tree-line);
+  }
+  .org-tree ul::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 9999px;
+    background: #fff;
+    border: 2px solid #8E6BAE;
+    transform: translateX(-50%);
+    z-index: 1;
+  }
+  .org-tree li {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 1.5rem 0.625rem 0;
+  }
+  .org-tree ul > li::before,
+  .org-tree ul > li::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: auto;
+    right: 50%;
+    width: 50%;
+    height: 1.5rem;
+    border-top: 1.5px solid var(--tree-line);
+  }
+  .org-tree ul > li::after {
+    right: auto;
+    left: 50%;
+    border-left: 1.5px solid var(--tree-line);
+  }
+  .org-tree ul > li:first-child::before,
+  .org-tree ul > li:last-child::after {
+    border: 0;
+  }
+  .org-tree ul > li:last-child::before {
+    border-right: 1.5px solid var(--tree-line);
+    border-top-right-radius: 10px;
+  }
+  .org-tree ul > li:first-child::after {
+    border-top-left-radius: 10px;
+  }
+  .org-tree ul > li:only-child::before {
+    display: none;
+  }
+  .org-tree ul > li:only-child::after {
+    border-top: 0;
+    border-radius: 0;
+  }
+}

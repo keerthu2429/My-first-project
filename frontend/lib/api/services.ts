@@ -173,6 +173,31 @@ function clearLegacyMonthlyData() {
 }
 clearLegacyMonthlyData();
 
+/**
+ * Bench entries used to be kept at 0 hours when all of an employee's time
+ * moved to real work, and some screens still counted them as on the Bench.
+ * They are now removed (and remembered as removed, so the sample data does not
+ * bring them back). This cleans up entries saved before that change.
+ */
+function clearEmptyBenchEntries() {
+  if (typeof window === "undefined" || !USE_MOCK_DATA) return;
+  const saved = readJson<Partial<ProjectsWorkData> | null>("projectsWorkData_v3", null);
+  if (!saved?.employees) return;
+  const types = new Map<number, string>();
+  [...(projectsWorkMock as unknown as ProjectsWorkData).workItems, ...(saved.workItems ?? [])].forEach(
+    (item) => types.set(item.id, item.type)
+  );
+  const empty = saved.employees.filter(
+    (item) => types.get(item.workItemId) === "Bench" && (item.dailyHours ?? (item.allocation / 100) * 8) <= 0
+  );
+  if (empty.length === 0) return;
+  const removed = new Set(readJson<string[]>("allocationsRemoved_v1", []));
+  empty.forEach((item) => removed.add(`${item.id}:${item.workItemId}`));
+  writeJson("allocationsRemoved_v1", [...removed]);
+  writeJson("projectsWorkData_v3", { ...saved, employees: saved.employees.filter((item) => !empty.includes(item)) });
+}
+clearEmptyBenchEntries();
+
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 /**
@@ -258,9 +283,14 @@ export const resourceDirectoryService = {
   /** GET /employees */
   getEmployees: async () => {
     if (isLive("employees")) {
-      return withAllocationSummary(
-        await apiRequest<DirectoryEmployee[]>(API_ENDPOINTS.employees)
-      );
+      const list = await apiRequest<DirectoryEmployee[]>(API_ENDPOINTS.employees);
+      // The backend is the source of truth: an id it still returns is not deleted.
+      const deleted = deletedEmployeeIds();
+      if (list.some((employee) => deleted.has(employee.id))) {
+        const ids = new Set(list.map((employee) => employee.id));
+        writeJson(DELETED_EMPLOYEES_KEY, [...deleted].filter((id) => !ids.has(id)));
+      }
+      return withAllocationSummary(list);
     }
     const base = await mock<DirectoryEmployee[]>(resourceDirectoryMock);
     const deleted = deletedEmployeeIds();
@@ -347,7 +377,8 @@ export const resourceDirectoryService = {
     }
 
     const created: DirectoryEmployee = {
-      id: Math.max(0, ...existing.map((e) => e.id)) + 1,
+      // Never reuse the id of a deleted employee: it stays hidden.
+      id: Math.max(0, ...existing.map((e) => e.id), ...deletedEmployeeIds()) + 1,
       employeeId: input.employeeId.trim(),
       name: input.name.trim(),
       email,
@@ -1486,22 +1517,26 @@ export const utilizationGapsService = {
         benchChanges.push({ workItemId: item.workItemId, dailyHours: Math.round((current - take) * 100) / 100 });
       });
 
+    // A Bench entry left with 0 hours is removed: the employee is off the Bench.
     if (!USE_MOCK_DATA) {
       await projectsWorkService.addAllocation(allocation);
       await Promise.all(
         benchChanges.map((change) =>
-          projectsWorkService.updateAllocation(employeeId, change.workItemId, {
-            dailyHours: change.dailyHours,
-            allocation: Number(((change.dailyHours / FULL_DAY_HOURS) * 100).toFixed(1)),
-          })
+          change.dailyHours <= 0
+            ? projectsWorkService.removeAllocation(employeeId, change.workItemId)
+            : projectsWorkService.updateAllocation(employeeId, change.workItemId, {
+                dailyHours: change.dailyHours,
+                allocation: Number(((change.dailyHours / FULL_DAY_HOURS) * 100).toFixed(1)),
+              })
         )
       );
       return allocation;
     }
 
-    // A Bench entry with 0 hours is kept (sample data would bring it back) and ignored by every screen.
     const benchById = new Map(benchChanges.map((change) => [change.workItemId, change.dailyHours]));
-    const employees = projects.employees.map((item) => {
+    const employees = projects.employees
+      .filter((item) => !(item.id === employeeId && (benchById.get(item.workItemId) ?? 1) <= 0))
+      .map((item) => {
         if (item.id !== employeeId || !benchById.has(item.workItemId)) return item;
         const left = benchById.get(item.workItemId)!;
         return {
@@ -1509,7 +1544,12 @@ export const utilizationGapsService = {
           dailyHours: left,
           allocation: Number(((left / FULL_DAY_HOURS) * 100).toFixed(1)),
         };
-    });
+      });
+    const removed = removedAllocationKeys();
+    benchChanges
+      .filter((change) => change.dailyHours <= 0)
+      .forEach((change) => removed.add(allocationKeyOf(employeeId, change.workItemId)));
+    writeJson(REMOVED_ALLOCATIONS_KEY, [...removed]);
     forgetRemovedAllocation(employeeId, workItemId);
     writeJson(PROJECTS_WORK_STORAGE_KEY, { ...projects, employees: [...employees, allocation] });
     audit("Allocation Added", "Allocation", `${workItemId}-${employeeId}`,
